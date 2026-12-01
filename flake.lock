@@ -1,5 +1,26 @@
 {
   "nodes": {
+    "contingencies": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796160335,
+        "narHash": "sha256-oQ7KRhPT8MMrMduwUFqC+q8vPOJMDxDMbKrVDUr5H4U=",
+        "ref": "main",
+        "rev": "21c726cdac6403da6d90451807e62eb45a4fa9f8",
+        "revCount": 294,
+        "type": "git",
+        "url": "ssh://git@github.com/ncwade/contingencies.git"
+      },
+      "original": {
+        "ref": "main",
+        "type": "git",
+        "url": "ssh://git@github.com/ncwade/contingencies.git"
+      }
+    },
     "defense-unicorns": {
       "locked": {
         "lastModified": 1794329011,
@@ -151,6 +172,7 @@
     },
     "root": {
       "inputs": {
+        "contingencies": "contingencies",
         "defense-unicorns": "defense-unicorns",
         "disko": "disko",
         "home-manager": "home-manager",

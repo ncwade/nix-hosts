@@ -13,6 +13,8 @@
     nix-darwin.inputs.nixpkgs.follows = "nixpkgs";
     nix-dotfiles.url = "git+ssh://git@github.com/ncwade/nix-dotfiles.git?ref=main";
     nix-dotfiles.inputs.nixpkgs.follows = "nixpkgs";
+    contingencies.url = "git+ssh://git@github.com/ncwade/contingencies.git?ref=main";
+    contingencies.inputs.nixpkgs.follows = "nixpkgs";
     defense-unicorns.url = "git+ssh://git@github.com/ncwade/nix-config-defense-unicorns.git?ref=main";
   };
 
@@ -24,6 +26,7 @@
       nix-darwin,
       home-manager,
       nix-dotfiles,
+      contingencies,
       defense-unicorns,
       ...
     }@inputs:
@@ -32,6 +35,7 @@
         system = "x86_64-linux";
         modules = [
           rex.nixosModules.default
+          contingencies.nixosModules.default
           ./hosts/tycho
         ];
       };

@@ -14,6 +14,7 @@
     ./monitoring.nix
     ./llm.nix
     ./gaming.nix
+    ./contingencies.nix
     ./tailnet-services.nix
   ];
 
