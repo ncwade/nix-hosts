@@ -1,7 +1,7 @@
 # Self-hosted Inkling 2 Mini on Tycho (Aperture + Tailscale Services)
 
 Tycho self-hosts Thinking Machines Lab's **Inkling 2 Mini** (`inkling-2-mini`)
-using `llama.cpp` v1.1.0 with the Vulkan (RADV) backend and publishes its
+using `llama.cpp` `b12818` with the ROCm/HIP (`gfx1151`) backend and publishes its
 OpenAI-compatible endpoint over the tailnet as `svc:llm`
 (`https://llm.tailf3d82.ts.net`) for **Tailscale Aperture**.
 
@@ -15,16 +15,20 @@ OpenAI-compatible endpoint over the tailnet as `svc:llm`
   `ttm.page_pool_size=11534336`). This leaves ~20 GiB for the OS, BookOrbit,
   Home Assistant, Grafana, and InfluxDB. Keep the BIOS iGPU UMA reservation small
   (e.g., `512 MB`) so memory stays dynamically shared when inference is idle.
-- **Model files (`unsloth/Inkling-2-Mini-GGUF`):**
+- **Model files (`unsloth/Inkling-2-Mini-GGUF` + `maternion/Inkling-2-Mini-DFlash2-GGUF`):**
   - `Inkling-2-Mini-UD-Q8_K_XL.gguf` (~22.9 GB, 8-bit dynamic quantization)
   - `mmproj-F16.gguf` (~639 MB, multimodal vision projector)
+  - `Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf` (~538 MB, DFlash2 block-diffusion speculative draft)
 - **Inference server (`modules/nixos/llm/default.nix`):**
-  - `llama-server` built from `llama.cpp` v1.1.0 with Vulkan support
+  - `llama-server` built from `llama.cpp` `b12818` with ROCm/HIP support (`gfx1151`, `ROCBLAS_USE_HIPBLASLT=1`)
   - Bound to loopback only (`127.0.0.1:8080`), `--alias inkling-2-mini`,
-    `--ctx-size 262144`, `--parallel 3`, `--kv-unified` (overriding the module
-    defaults of `ctxSize = 65536` / `parallel = 1` in `hosts/tycho/llm.nix`),
-    `--n-gpu-layers 99`, `--device Vulkan0`, `--load-mode none`,
-    `--flash-attn on`, `--jinja`, and `GGML_VK_ALLOW_GRAPHICS_QUEUE=1`.
+    `--ctx-size 262144`, `--parallel 3`, `--kv-unified`, `--cache-type-k q8_0`,
+    `--cache-type-v q8_0` (configured in `hosts/tycho/llm.nix`),
+    `--n-gpu-layers 99`, `--device ROCm0`, `--load-mode none`,
+    `--flash-attn on`, `--jinja`, plus DFlash2 speculative decoding
+    (`--spec-type draft-dflash2`, `--spec-draft-model`, `--spec-draft-n-max 7`,
+    `--spec-draft-n-min 0`, `--spec-draft-sampling probabilistic`,
+    `--spec-draft-p-min 0.0`, `--spec-draft-ngl 99`, `--spec-draft-device ROCm0`).
   - Uses `ConditionPathExists` so Tycho boots cleanly even before weights are
     downloaded.
 
@@ -111,13 +115,19 @@ Port `8080` is loopback-only and must not be reachable from the LAN.
 
 ## Tuning and recovery
 
-- **Speculative decoding (optional):** Set `personal.llm.dspark.enable = true;`
-  in `hosts/tycho/llm.nix` to download `dspark-Inkling-2-Mini-Q8_0.gguf`
-  (~504 MB) and enable `--spec-type draft-dspark --spec-draft-n-max 2`.
+- **Backend selection:** `personal.llm.backend` switches between `"rocm"` (ROCm/HIP
+  targeting `personal.llm.rocmGpuTargets`, default `[ "gfx1151" ]`) and `"vulkan"`.
+- **Speculative decoding:** `personal.llm.dflash2.enable = true;` (enabled on
+  Tycho) fetches `Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf` (~538 MB) and enables
+  `--spec-type draft-dflash2` with probabilistic sampling. Alternatively,
+  `personal.llm.dspark.enable = true;` uses `dspark-Inkling-2-Mini-Q8_0.gguf`
+  (~504 MB) with `--spec-type draft-dspark --spec-draft-n-max 2` (mutually
+  exclusive with `dflash2`).
 - **Quantization or context adjustments:** `personal.llm.modelFile` /
   `modelSha256` (e.g., switching to `Inkling-2-Mini-UD-Q4_K_XL.gguf` for faster
   generation and larger KV cache), `personal.llm.ctxSize`, `personal.llm.parallel`,
-  and `personal.llm.kvUnified` can be changed in `hosts/tycho/llm.nix`.
+  `personal.llm.kvUnified`, `personal.llm.cacheTypeK`, and
+  `personal.llm.cacheTypeV` can be changed in `hosts/tycho/llm.nix`.
 - **Recovery:** Model weights in `/var/lib/llama-cpp/models` are intentionally
   excluded from NAS1 backups; on a replacement host, re-run `sudo llm-fetch-models`
   to re-download and SHA-256 verify them.
@@ -130,3 +140,9 @@ Port `8080` is loopback-only and must not be reachable from the LAN.
 - `Inkling-2-Mini-UD-Q8_K_XL.gguf` and `mmproj-F16.gguf` SHA-256 verified and loaded in `llama-cpp.service` (`llama.cpp v1.1.0`, `n_ctx = 65536`, multimodal enabled).
 - Verified end-to-end over `https://llm.tailf3d82.ts.net` (Let's Encrypt cert, HTTP 308 redirect, `/health`, `/v1/models`, `/v1/chat/completions`) and through Aperture (`http://aperture.tailf3d82.ts.net/v1/chat/completions`, `HTTP 200`, ~24 tok/s), with BookOrbit, Grafana, and Home Assistant healthy and `0` failed systemd units.
 - Raised context to `256K` (`n_ctx = 262144`) with `parallel = 3` and `--kv-unified` (pre-change `/etc/nixos` backed up at `/var/lib/nixos-source-backups/llm-20261127T183955Z`): `/props` and `/slots` report `n_ctx = 262144` across all 3 slots, GTT reached ~33.94 GiB / 44.00 GiB under 3-way concurrent `/v1/chat/completions` requests with 24 GiB host RAM available, and `0` failed systemd units.
+- Upgraded to `llama.cpp` `b12818` on ROCm/HIP (`gfx1151`, `ROCBLAS_USE_HIPBLASLT=1`) with `q8_0` KV cache and `Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf` (`draft-dflash2`, `n_max=7`, `probabilistic`), keeping `Inkling-2-Mini-UD-Q8_K_XL.gguf` (pre-change `/etc/nixos` backed up at `/var/lib/nixos-source-backups/llm-20261127T230053Z`):
+  - Eliminated FP16 KV swap pressure: GTT dropped from `43.37 GiB` (`22.6 GiB` swap on `llama-cpp.service`) to `29.55 GiB` idle / `30.31 GiB` after 3-way concurrency with `0` swap on `llama-cpp.service` and `24 GiB` RAM available.
+  - Single-stream (`temp=0.0`, 45-token prompt): `77.83 tok/s` prompt / `38.31 tok/s` decode (vs `8.99` / `25.68 tok/s` baseline; 50.0% draft acceptance).
+  - Uncached long prompt (`temp=0.0`, 2,680 tokens): `554.77 tok/s` prompt / `38.56 tok/s` decode (54.9% draft acceptance, mean len `4.81`).
+  - Single-stream (`temp=1.0`, 45-token prompt): `48.48 tok/s` prompt / `24.80 tok/s` decode (vs `44.77` / `24.75 tok/s` baseline; 44.2% draft acceptance, mean len `4.05`).
+  - 3-way concurrent (`temp=1.0`): `26.26 tok/s` aggregate wall throughput (`30.80 tok/s` sum of slot speeds), coherent outputs across all 3 slots, `https://llm.tailf3d82.ts.net/v1/models` verified, and `0` failed systemd units.

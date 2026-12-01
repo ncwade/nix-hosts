@@ -66,12 +66,14 @@ assert builtins.all (param: builtins.elem param bootstrap.boot.kernelParams) [
 assert bootstrap.personal.llm.enable;
 assert bootstrap.services.llama-cpp.enable;
 assert !bootstrap.services.llama-cpp.openFirewall;
-assert bootstrap.services.llama-cpp.package.version == "1.1.0";
+assert bootstrap.services.llama-cpp.package.version == "b12818";
 assert bootstrap.services.llama-cpp.settings.host == "127.0.0.1";
 assert bootstrap.services.llama-cpp.settings.port == 8080;
 assert bootstrap.services.llama-cpp.settings.ctx-size == 262144;
 assert bootstrap.services.llama-cpp.settings.parallel == 3;
 assert bootstrap.services.llama-cpp.settings.kv-unified == true;
+assert bootstrap.services.llama-cpp.settings.cache-type-k == "q8_0";
+assert bootstrap.services.llama-cpp.settings.cache-type-v == "q8_0";
 assert bootstrap.services.llama-cpp.settings.alias == "inkling-2-mini";
 assert
   bootstrap.services.llama-cpp.settings.model
@@ -79,16 +81,26 @@ assert
 assert
   bootstrap.services.llama-cpp.settings.mmproj
   == "/var/lib/llama-cpp/models/mmproj-F16.gguf";
+assert
+  bootstrap.services.llama-cpp.settings.spec-draft-model
+  == "/var/lib/llama-cpp/models/Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf";
+assert bootstrap.services.llama-cpp.settings.spec-type == "draft-dflash2";
+assert bootstrap.services.llama-cpp.settings.spec-draft-n-max == 7;
+assert bootstrap.services.llama-cpp.settings.spec-draft-n-min == 0;
+assert bootstrap.services.llama-cpp.settings.spec-draft-sampling == "probabilistic";
+assert bootstrap.services.llama-cpp.settings.spec-draft-p-min == "0.0";
 assert bootstrap.services.llama-cpp.settings.jinja == true;
-assert bootstrap.services.llama-cpp.settings.device == "Vulkan0";
+assert bootstrap.services.llama-cpp.settings.device == "ROCm0";
 assert bootstrap.services.llama-cpp.settings.load-mode == "none";
 assert bootstrap.services.llama-cpp.settings.flash-attn == "on";
 assert bootstrap.systemd.services.llama-cpp.serviceConfig.PrivateUsers == false;
 assert builtins.elem "render" bootstrap.systemd.services.llama-cpp.serviceConfig.SupplementaryGroups;
+assert bootstrap.systemd.services.llama-cpp.environment.ROCBLAS_USE_HIPBLASLT == "1";
 assert
   bootstrap.systemd.services.llama-cpp.unitConfig.ConditionPathExists == [
     "/var/lib/llama-cpp/models/Inkling-2-Mini-UD-Q8_K_XL.gguf"
     "/var/lib/llama-cpp/models/mmproj-F16.gguf"
+    "/var/lib/llama-cpp/models/Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf"
   ];
 assert bootstrap.personal.gaming.enable;
 assert bootstrap.programs.steam.enable;

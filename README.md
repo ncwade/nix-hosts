@@ -23,7 +23,7 @@ NAS1's existing SMB documents share mounts on demand at `/mnt/nas1/docs` for
 
 Thermostat monitoring uses Home Assistant, InfluxDB, and Grafana on Tycho.
 See [setup, data quality, and recovery](docs/home-monitoring.md).
-Tycho also self-hosts Inkling 2 Mini via `llama.cpp` Vulkan for Tailscale Aperture;
+Tycho also self-hosts Inkling 2 Mini via `llama.cpp` (ROCm/HIP) for Tailscale Aperture;
 see [the LLM guide](docs/llm.md).
 [Tailscale Services](docs/tailscale-services.md) publishes the applications
 through a shared tagged host and documents enrollment and recovery.

@@ -7,15 +7,24 @@
 let
   cfg = config.personal.llm;
 
-  llamaCppVulkan = (pkgs.llama-cpp.override {
-    vulkanSupport = true;
-  }).overrideAttrs (finalAttrs: prevAttrs: {
-    version = "1.1.0";
+  basePackage =
+    if cfg.backend == "rocm" then
+      pkgs.llama-cpp.override {
+        rocmSupport = true;
+        rocmGpuTargets = cfg.rocmGpuTargets;
+      }
+    else
+      pkgs.llama-cpp.override {
+        vulkanSupport = true;
+      };
+
+  llamaCppPackage = basePackage.overrideAttrs (finalAttrs: prevAttrs: {
+    version = "b12818";
     src = pkgs.fetchFromGitHub {
       owner = "ggml-org";
       repo = "llama.cpp";
-      tag = "v${finalAttrs.version}";
-      hash = "sha256-0O3An2dgjy3HGF6T3ZDiEPwnv26+6B8os7htE6ocG8I=";
+      tag = finalAttrs.version;
+      hash = "sha256-bgUVm5Z4KU/bM8cX0Oit/HN4qFCEKCCDWfVXz2y5uPw=";
     };
     nativeBuildInputs = lib.remove pkgs.nodejs_latest (
       lib.remove pkgs.npmHooks.npmConfigHook prevAttrs.nativeBuildInputs
@@ -35,30 +44,40 @@ let
       ++ [
         (lib.cmakeBool "LLAMA_BUILD_UI" false)
         (lib.cmakeBool "LLAMA_USE_PREBUILT_UI" false)
-        (lib.cmakeFeature "LLAMA_BUILD_NUMBER" "12747")
-        (lib.cmakeFeature "LLAMA_BUILD_COMMIT" "1715275")
+        (lib.cmakeFeature "LLAMA_BUILD_NUMBER" "12818")
+        (lib.cmakeFeature "LLAMA_BUILD_COMMIT" "a386950")
       ];
     doCheck = false;
   });
 
+  deviceName = if cfg.backend == "rocm" then "ROCm0" else "Vulkan0";
   modelPath = "${cfg.modelsDir}/${cfg.modelFile}";
   mmprojPath = lib.optionalString (cfg.mmprojFile != null) "${cfg.modelsDir}/${cfg.mmprojFile}";
   dsparkPath = "${cfg.modelsDir}/${cfg.dspark.file}";
+  dflash2Path = "${cfg.modelsDir}/${cfg.dflash2.file}";
 
   fetchFiles =
     [
       {
+        repo = cfg.modelRepo;
         file = cfg.modelFile;
         sha256 = cfg.modelSha256;
       }
     ]
     ++ lib.optional (cfg.mmprojFile != null) {
+      repo = cfg.modelRepo;
       file = cfg.mmprojFile;
       sha256 = cfg.mmprojSha256;
     }
     ++ lib.optional cfg.dspark.enable {
+      repo = cfg.modelRepo;
       file = cfg.dspark.file;
       sha256 = cfg.dspark.sha256;
+    }
+    ++ lib.optional cfg.dflash2.enable {
+      repo = cfg.dflash2.repo;
+      file = cfg.dflash2.file;
+      sha256 = cfg.dflash2.sha256;
     };
 
   fetchModels = pkgs.writeShellApplication {
@@ -78,11 +97,12 @@ let
       install -d -m 0750 -o root -g llama-cpp ${lib.escapeShellArg cfg.modelsDir}
 
       fetch_one() {
-        local file="$1"
-        local expected="$2"
+        local repo="$1"
+        local file="$2"
+        local expected="$3"
         local dest="${cfg.modelsDir}/$file"
         local part="$dest.part"
-        local url="https://huggingface.co/${cfg.modelRepo}/resolve/main/$file"
+        local url="https://huggingface.co/$repo/resolve/main/$file"
 
         if [ -f "$dest" ] && printf '%s  %s\n' "$expected" "$dest" | sha256sum -c --status -; then
           chown root:llama-cpp "$dest"
@@ -100,7 +120,7 @@ let
       }
 
       ${lib.concatMapStringsSep "\n" (entry: ''
-        fetch_one ${lib.escapeShellArg entry.file} ${lib.escapeShellArg entry.sha256}
+        fetch_one ${lib.escapeShellArg entry.repo} ${lib.escapeShellArg entry.file} ${lib.escapeShellArg entry.sha256}
       '') fetchFiles}
 
       echo "All model files verified in ${cfg.modelsDir}."
@@ -114,9 +134,24 @@ in
   options.personal.llm = {
     enable = lib.mkEnableOption "Local llama.cpp OpenAI-compatible server published as a Tailscale Service";
 
+    backend = lib.mkOption {
+      type = lib.types.enum [
+        "vulkan"
+        "rocm"
+      ];
+      default = "vulkan";
+      description = "GPU compute backend used by llama.cpp.";
+    };
+
+    rocmGpuTargets = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ "gfx1151" ];
+      description = "AMDGPU targets compiled when backend is rocm.";
+    };
+
     package = lib.mkOption {
       type = lib.types.package;
-      default = llamaCppVulkan;
+      default = llamaCppPackage;
       description = "llama.cpp package used to run llama-server.";
     };
 
@@ -202,6 +237,55 @@ in
       };
     };
 
+    dflash2 = {
+      enable = lib.mkEnableOption "DFlash2 block-diffusion speculative decoding draft model";
+
+      repo = lib.mkOption {
+        type = lib.types.str;
+        default = "maternion/Inkling-2-Mini-DFlash2-GGUF";
+        description = "Hugging Face repository hosting the DFlash2 draft GGUF.";
+      };
+
+      file = lib.mkOption {
+        type = lib.types.str;
+        default = "Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf";
+        description = "DFlash2 draft GGUF filename.";
+      };
+
+      sha256 = lib.mkOption {
+        type = lib.types.str;
+        default = "fb1401ea63549d7f669d2b7a676ef364b09b6866464478d9303e333631a7b168";
+        description = "Expected SHA-256 digest for dflash2.file.";
+      };
+
+      nMax = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 7;
+        description = "Maximum number of tokens to draft per step (--spec-draft-n-max).";
+      };
+
+      nMin = lib.mkOption {
+        type = lib.types.ints.unsigned;
+        default = 0;
+        description = "Minimum number of draft tokens per step (--spec-draft-n-min).";
+      };
+
+      sampling = lib.mkOption {
+        type = lib.types.enum [
+          "probabilistic"
+          "greedy"
+        ];
+        default = "probabilistic";
+        description = "Draft token sampling strategy (--spec-draft-sampling).";
+      };
+
+      pMin = lib.mkOption {
+        type = lib.types.str;
+        default = "0.0";
+        description = "Minimum draft probability cutoff (--spec-draft-p-min).";
+      };
+    };
+
     ctxSize = lib.mkOption {
       type = lib.types.ints.positive;
       default = 65536;
@@ -219,6 +303,18 @@ in
       default = false;
       description = "Share a single unified KV cache pool across concurrent slots (--kv-unified).";
     };
+
+    cacheTypeK = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "KV cache data type for keys (--cache-type-k).";
+    };
+
+    cacheTypeV = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "KV cache data type for values (--cache-type-v).";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -226,6 +322,10 @@ in
       {
         assertion = cfg.mmprojFile == null || cfg.mmprojSha256 != null;
         message = "personal.llm.mmprojSha256 must be set when personal.llm.mmprojFile is configured.";
+      }
+      {
+        assertion = !(cfg.dspark.enable && cfg.dflash2.enable);
+        message = "personal.llm.dspark.enable and personal.llm.dflash2.enable cannot both be enabled at the same time.";
       }
     ];
 
@@ -260,7 +360,7 @@ in
           ctx-size = cfg.ctxSize;
           parallel = cfg.parallel;
           n-gpu-layers = 99;
-          device = "Vulkan0";
+          device = deviceName;
           load-mode = "none";
           flash-attn = "on";
           jinja = true;
@@ -273,6 +373,12 @@ in
         // lib.optionalAttrs cfg.kvUnified {
           kv-unified = true;
         }
+        // lib.optionalAttrs (cfg.cacheTypeK != null) {
+          cache-type-k = cfg.cacheTypeK;
+        }
+        // lib.optionalAttrs (cfg.cacheTypeV != null) {
+          cache-type-v = cfg.cacheTypeV;
+        }
         // lib.optionalAttrs (cfg.mmprojFile != null) {
           mmproj = mmprojPath;
         }
@@ -281,6 +387,17 @@ in
           spec-type = "draft-dspark";
           spec-draft-n-max = 2;
           n-gpu-layers-draft = 99;
+          spec-draft-device = deviceName;
+        }
+        // lib.optionalAttrs cfg.dflash2.enable {
+          spec-draft-model = dflash2Path;
+          spec-type = "draft-dflash2";
+          spec-draft-n-max = cfg.dflash2.nMax;
+          spec-draft-n-min = cfg.dflash2.nMin;
+          spec-draft-sampling = cfg.dflash2.sampling;
+          spec-draft-p-min = cfg.dflash2.pMin;
+          spec-draft-ngl = 99;
+          spec-draft-device = deviceName;
         };
     };
 
@@ -288,22 +405,35 @@ in
       unitConfig.ConditionPathExists =
         [ modelPath ]
         ++ lib.optional (cfg.mmprojFile != null) mmprojPath
-        ++ lib.optional cfg.dspark.enable dsparkPath;
+        ++ lib.optional cfg.dspark.enable dsparkPath
+        ++ lib.optional cfg.dflash2.enable dflash2Path;
       preStart = ''
-        for _ in $(${pkgs.coreutils}/bin/seq 1 30); do
-          if [ -e /dev/dri/renderD128 ]; then
-            exit 0
+        for dev in /dev/dri/renderD128 ${lib.optionalString (cfg.backend == "rocm") "/dev/kfd"}; do
+          found=0
+          for _ in $(${pkgs.coreutils}/bin/seq 1 30); do
+            if [ -e "$dev" ]; then
+              found=1
+              break
+            fi
+            ${pkgs.coreutils}/bin/sleep 1
+          done
+          if [ "$found" -ne 1 ]; then
+            echo "Timed out waiting for $dev" >&2
+            exit 1
           fi
-          ${pkgs.coreutils}/bin/sleep 1
         done
-        echo "Timed out waiting for /dev/dri/renderD128" >&2
-        exit 1
       '';
-      environment = {
-        XDG_CACHE_HOME = "/var/cache/llama-cpp";
-        MESA_SHADER_CACHE_DIR = "/var/cache/llama-cpp";
-        GGML_VK_ALLOW_GRAPHICS_QUEUE = "1";
-      };
+      environment =
+        {
+          XDG_CACHE_HOME = "/var/cache/llama-cpp";
+        }
+        // lib.optionalAttrs (cfg.backend == "rocm") {
+          ROCBLAS_USE_HIPBLASLT = "1";
+        }
+        // lib.optionalAttrs (cfg.backend == "vulkan") {
+          MESA_SHADER_CACHE_DIR = "/var/cache/llama-cpp";
+          GGML_VK_ALLOW_GRAPHICS_QUEUE = "1";
+        };
       serviceConfig = {
         DynamicUser = lib.mkForce false;
         User = "llama-cpp";
