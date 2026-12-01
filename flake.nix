@@ -125,6 +125,7 @@
                 imports = [
                   nix-dotfiles.homeManagerModules.rex
                   defense-unicorns.homeManagerModules.default
+                  ./hosts/luna/antigravity.nix
                 ];
                 programs.pi = {
                   enable = true;

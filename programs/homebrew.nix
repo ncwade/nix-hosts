@@ -14,7 +14,6 @@
     ];
     brews = [
       # Keep tools whose Nix packages are missing or need macOS integration.
-      "chainguard-dev/tap/chainctl"
       # The current nixpkgs build depends on insecure python3.14-ecdsa-0.19.2.
       "checkov"
       "opensc"
@@ -27,6 +26,7 @@
       "1password-cli"
       "antigravity"
       "beyond-compare"
+      "chainguard-dev/tap/chainctl"
       "chatgpt"
       # The current nixpkgs source hash is stale, so this derivation cannot build.
       "font-jetbrains-mono"
