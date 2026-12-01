@@ -51,6 +51,8 @@ let
       PHOTON_URL="https://download1.graphhopper.com/public/north-america/photon-db-north-america-1.0-latest.tar.bz2"
       OSM_FR_BASE="https://download.openstreetmap.fr/extracts/north-america"
       TERRARIUM_URL="https://download.mapterhorn.com/planet.pmtiles"
+      TERRARIUM_MANIFEST_URL="https://download.mapterhorn.com/download_urls.json"
+      TERRARIUM_MANIFEST_FALLBACK_URL="https://s3.us-west-2.amazonaws.com/us-west-2.opendata.source.coop/mapterhorn/mapterhorn/download_urls.json"
       GLYPHS_BASE="https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular"
 
       mkdir -p "$DATA_DIR/src" "$DATA_DIR/tmp" "$DATA_DIR/public/fonts/Noto Sans Regular" "$DATA_DIR/photon" "$DATA_DIR/valhalla"
@@ -141,6 +143,242 @@ PY
         fi
         build_dem_into "$tmp"
         mv -f "$tmp" "$out"
+        pmtiles show "$out"
+      }
+
+      aoi_dem_usage() {
+        echo "Usage: contingencies-geo-build aoi-dem --bbox minLng,minLat,maxLng,maxLat [--maxzoom 14] [--output <path>]" >&2
+      }
+
+      AOI_DEM_WORK=""
+      AOI_DEM_STAGE=""
+
+      cleanup_aoi_dem_tmp() {
+        if [ -n "$AOI_DEM_WORK" ]; then
+          rm -rf "$AOI_DEM_WORK"
+        fi
+        if [ -n "$AOI_DEM_STAGE" ]; then
+          rm -f "$AOI_DEM_STAGE"
+        fi
+      }
+
+      run_aoi_dem() {
+        local bbox=""
+        local maxzoom="14"
+        local out=""
+
+        while [ "$#" -gt 0 ]; do
+          case "$1" in
+            --bbox)
+              [ "$#" -ge 2 ] || { aoi_dem_usage; return 2; }
+              bbox="$2"
+              shift 2
+              ;;
+            --bbox=*)
+              bbox="''${1#--bbox=}"
+              shift
+              ;;
+            --maxzoom)
+              [ "$#" -ge 2 ] || { aoi_dem_usage; return 2; }
+              maxzoom="$2"
+              shift 2
+              ;;
+            --maxzoom=*)
+              maxzoom="''${1#--maxzoom=}"
+              shift
+              ;;
+            --output)
+              [ "$#" -ge 2 ] || { aoi_dem_usage; return 2; }
+              out="$2"
+              shift 2
+              ;;
+            --output=*)
+              out="''${1#--output=}"
+              shift
+              ;;
+            -h|--help)
+              aoi_dem_usage
+              return 0
+              ;;
+            *)
+              log "ERROR: unknown aoi-dem option: $1"
+              aoi_dem_usage
+              return 2
+              ;;
+          esac
+        done
+
+        if [ -z "$bbox" ]; then
+          log "ERROR: aoi-dem requires --bbox minLng,minLat,maxLng,maxLat"
+          aoi_dem_usage
+          return 2
+        fi
+
+        if ! [[ "$maxzoom" =~ ^[0-9]+$ ]] || [ "$maxzoom" -lt 0 ] || [ "$maxzoom" -gt 17 ]; then
+          log "ERROR: --maxzoom must be an integer between 0 and 17 (got '$maxzoom')"
+          return 2
+        fi
+
+        local bbox_meta
+        if ! bbox_meta=$(python3 - "$bbox" <<'PY'
+import re
+import sys
+
+parts = [p.strip() for p in sys.argv[1].split(",")]
+if len(parts) != 4:
+    raise SystemExit("bbox must have 4 comma-separated numbers")
+try:
+    min_lng, min_lat, max_lng, max_lat = (float(p) for p in parts)
+except ValueError as exc:
+    raise SystemExit("bbox values must be numeric") from exc
+
+if not (-180.0 <= min_lng < max_lng <= 180.0):
+    raise SystemExit("bbox longitude must satisfy -180 <= minLng < maxLng <= 180")
+if not (-85.051129 <= min_lat < max_lat <= 85.051129):
+    raise SystemExit("bbox latitude must satisfy -85.051129 <= minLat < maxLat <= 85.051129")
+
+inside_conus = (-125.0 <= min_lng and max_lng <= -66.0 and 24.0 <= min_lat and max_lat <= 50.0)
+slug = "_".join(re.sub(r"[^0-9A-Za-z._-]", "", f"{v:.4f}") for v in (min_lng, min_lat, max_lng, max_lat))
+print(f"{min_lng},{min_lat},{max_lng},{max_lat}\t{1 if inside_conus else 0}\t{slug}")
+PY
+        ); then
+          log "ERROR: invalid --bbox '$bbox' (expected minLng,minLat,maxLng,maxLat)"
+          return 2
+        fi
+
+        local norm_bbox inside_conus bbox_slug
+        IFS=$'\t' read -r norm_bbox inside_conus bbox_slug <<< "$bbox_meta"
+
+        if [ -z "$out" ]; then
+          out="$DATA_DIR/public/aoi-dem-''${bbox_slug}-z''${maxzoom}.pmtiles"
+        fi
+
+        local out_dir
+        out_dir=$(dirname "$out")
+        mkdir -p "$out_dir"
+
+        local work="$DATA_DIR/tmp/aoi-dem.$$"
+        local stage_out="''${out}.tmp.$$"
+        rm -rf "$work" "$stage_out"
+        mkdir -p "$work"
+        AOI_DEM_WORK="$work"
+        AOI_DEM_STAGE="$stage_out"
+        trap cleanup_aoi_dem_tmp EXIT
+
+        local base_maxzoom="$maxzoom"
+        if [ "$base_maxzoom" -gt 12 ]; then
+          base_maxzoom=12
+        fi
+
+        local local_dem="$DATA_DIR/public/us-terrarium.pmtiles"
+        local base_src="$TERRARIUM_URL"
+        if [ "$inside_conus" -eq 1 ] && [ -s "$local_dem" ] && pmtiles show "$local_dem" 2>/dev/null | grep -q '^max zoom: 12$'; then
+          base_src="$local_dem"
+        fi
+
+        local base_pmtiles="$work/base.pmtiles"
+        log "Extracting AOI base DEM (z0-$base_maxzoom, bbox=$norm_bbox) from $base_src"
+        nice -n 10 ionice -c 3 pmtiles extract \
+          --bbox="$norm_bbox" \
+          --maxzoom="$base_maxzoom" \
+          "$base_src" \
+          "$base_pmtiles"
+
+        if [ ! -s "$base_pmtiles" ] || ! pmtiles verify "$base_pmtiles" >/dev/null 2>&1; then
+          log "ERROR: AOI base DEM extraction failed verification"
+          return 1
+        fi
+
+        local -a merge_inputs=("$base_pmtiles")
+
+        if [ "$maxzoom" -ge 13 ]; then
+          local manifest="$work/download_urls.json"
+          log "Fetching Mapterhorn regional z13+ archive index"
+          if ! curl --retry 4 --retry-delay 2 -fsSL -o "$manifest" "$TERRARIUM_MANIFEST_URL"; then
+            log "Primary Mapterhorn manifest failed, trying Source Cooperative fallback"
+            curl --retry 4 --retry-delay 2 -fsSL -o "$manifest" "$TERRARIUM_MANIFEST_FALLBACK_URL"
+          fi
+
+          local regions_list="$work/regions.tsv"
+          python3 - "$manifest" "$norm_bbox" <<'PY' > "$regions_list"
+import json
+import sys
+
+manifest_path = sys.argv[1]
+min_lng, min_lat, max_lng, max_lat = (float(x) for x in sys.argv[2].split(","))
+
+with open(manifest_path, encoding="utf-8") as fh:
+    data = json.load(fh)
+
+for item in data.get("items", []):
+    name = item.get("name", "")
+    if not name.startswith("6-") or not name.endswith(".pmtiles"):
+        continue
+    if int(item.get("size", 0)) <= 1024 or int(item.get("max_zoom", 0)) < 13:
+        continue
+    if (
+        float(item["max_lon"]) > min_lng
+        and float(item["min_lon"]) < max_lng
+        and float(item["max_lat"]) > min_lat
+        and float(item["min_lat"]) < max_lat
+    ):
+        print(f"{name}\t{item['url']}\t{int(item['max_zoom'])}")
+PY
+
+          if [ ! -s "$regions_list" ]; then
+            log "No Mapterhorn z13+ regional archives intersect bbox=$norm_bbox; output will use z0-$base_maxzoom"
+          else
+            local idx=0
+            local reg_name reg_url reg_maxzoom
+            while IFS=$'\t' read -r reg_name reg_url reg_maxzoom; do
+              idx=$((idx + 1))
+              local part_maxzoom="$maxzoom"
+              if [ "$reg_maxzoom" -lt "$part_maxzoom" ]; then
+                part_maxzoom="$reg_maxzoom"
+              fi
+              local part_file="$work/region-''${idx}.pmtiles"
+              log "Extracting z13-$part_maxzoom from $reg_name ($reg_url)"
+              if nice -n 10 ionice -c 3 pmtiles extract \
+                --bbox="$norm_bbox" \
+                --minzoom=13 \
+                --maxzoom="$part_maxzoom" \
+                "$reg_url" \
+                "$part_file"; then
+                local tile_count
+                tile_count=$(pmtiles show "$part_file" 2>/dev/null | awk -F': ' '/^addressed tiles count:/ {print $2}')
+                if [ -s "$part_file" ] && [ -n "$tile_count" ] && [ "$tile_count" -gt 0 ]; then
+                  merge_inputs+=("$part_file")
+                else
+                  log "Skipping $reg_name (0 tiles inside AOI)"
+                  rm -f "$part_file"
+                fi
+              else
+                log "WARN: failed to extract $reg_name, continuing"
+                rm -f "$part_file"
+              fi
+            done < "$regions_list"
+          fi
+        fi
+
+        if [ "''${#merge_inputs[@]}" -eq 1 ]; then
+          cp -f "$base_pmtiles" "$stage_out"
+        else
+          log "Merging ''${#merge_inputs[@]} Terrarium DEM archives into $out"
+          nice -n 10 ionice -c 3 pmtiles merge "''${merge_inputs[@]}" "$stage_out"
+        fi
+
+        if [ ! -s "$stage_out" ] || ! pmtiles verify "$stage_out" >/dev/null 2>&1; then
+          log "ERROR: AOI DEM candidate failed pmtiles verify ($stage_out)"
+          return 1
+        fi
+
+        chmod 0644 "$stage_out"
+        mv -f "$stage_out" "$out"
+        rm -rf "$work"
+        AOI_DEM_WORK=""
+        AOI_DEM_STAGE=""
+        trap - EXIT
+        log "AOI DEM written to $out"
         pmtiles show "$out"
       }
 
@@ -618,6 +856,10 @@ PY
       case "$stage" in
         glyphs) run_glyphs ;;
         dem) run_dem ;;
+        aoi-dem)
+          shift
+          run_aoi_dem "$@"
+          ;;
         photon) run_photon ;;
         fetch) run_fetch ;;
         poi) run_poi ;;
@@ -628,14 +870,14 @@ PY
         refresh|--refresh)
           include_all="false"
           if [ "$#" -gt 2 ]; then
-            echo "Usage: contingencies-geo-build [glyphs|dem|photon|fetch|poi|pmtiles|valhalla-dem|valhalla|cleanup|core|all|refresh [--all]]" >&2
+            echo "Usage: contingencies-geo-build [glyphs|dem|aoi-dem|photon|fetch|poi|pmtiles|valhalla-dem|valhalla|cleanup|core|all|refresh [--all]]" >&2
             exit 2
           fi
           if [ "$#" -eq 2 ]; then
             case "$2" in
               --all) include_all="true" ;;
               *)
-                echo "Usage: contingencies-geo-build [glyphs|dem|photon|fetch|poi|pmtiles|valhalla-dem|valhalla|cleanup|core|all|refresh [--all]]" >&2
+                echo "Usage: contingencies-geo-build [glyphs|dem|aoi-dem|photon|fetch|poi|pmtiles|valhalla-dem|valhalla|cleanup|core|all|refresh [--all]]" >&2
                 exit 2
                 ;;
             esac
@@ -664,7 +906,7 @@ PY
           run_cleanup
           ;;
         *)
-          echo "Usage: contingencies-geo-build [glyphs|dem|photon|fetch|poi|pmtiles|valhalla-dem|valhalla|cleanup|core|all|refresh [--all]]" >&2
+          echo "Usage: contingencies-geo-build [glyphs|dem|aoi-dem|photon|fetch|poi|pmtiles|valhalla-dem|valhalla|cleanup|core|all|refresh [--all]]" >&2
           exit 2
           ;;
       esac
