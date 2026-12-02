@@ -7,11 +7,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796167054,
-        "narHash": "sha256-VSAbba/VnmO6cE4OBLtDGXUxLxOhUZiZKKTxUGs0hOY=",
+        "lastModified": 1796211349,
+        "narHash": "sha256-7O6gmPJbv0oBb4gZmwLllzSB6OZnNTPQG9uhzn2MUOg=",
         "ref": "main",
-        "rev": "e024240766f72210afac1f2d8eef9839dd2882c5",
-        "revCount": 302,
+        "rev": "0a257d6fa4632872a7ed401db1e7aa904ace4c4c",
+        "revCount": 305,
         "type": "git",
         "url": "ssh://git@github.com/ncwade/contingencies.git"
       },
