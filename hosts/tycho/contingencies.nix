@@ -14,4 +14,6 @@
 
   services.contingencies.providers.pmtilesSourcePath =
     "/var/lib/contingencies-geo/public/us.pmtiles";
+  services.contingencies.providers.terrainDemSourcePath =
+    "/var/lib/contingencies-geo/public/us-terrarium.pmtiles";
 }
