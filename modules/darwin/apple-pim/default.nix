@@ -79,6 +79,12 @@ in
       description = "Stable location for the Developer ID-signed Apple PIM Helper.app TCC bridge.";
     };
 
+    defaultFromAccount = lib.mkOption {
+      type = lib.types.str;
+      default = "me@ncwade.com";
+      description = "Default sender address or Mail account name used by save_draft when from_account is omitted.";
+    };
+
     exposeTailscaleService = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -132,6 +138,8 @@ in
       environment = {
         HOME = "/Users/${username}";
         APPLE_PIM_HELPER_APP = cfg.helperAppPath;
+        APPLE_PIM_SAVE_DRAFT_SCRIPT = "${./save-draft.applescript}";
+        APPLE_PIM_DEFAULT_FROM = cfg.defaultFromAccount;
       };
       command = lib.concatStringsSep " " [
         (lib.escapeShellArg "${pkgs.mcp-proxy}/bin/mcp-proxy")
