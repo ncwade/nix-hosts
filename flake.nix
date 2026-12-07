@@ -137,7 +137,12 @@
 
       darwinConfigurations = {
         luna = mkDarwinHost "luna" personalDarwinConfig;
-        sungrave = mkDarwinHost "sungrave" personalDarwinConfig;
+        sungrave = mkDarwinHost "sungrave" (
+          personalDarwinConfig
+          // {
+            extraModules = personalDarwinConfig.extraModules ++ [ ./hosts/sungrave ];
+          }
+        );
       }
       // builtins.mapAttrs mkDarwinHost defense-unicorns.lib.darwinHosts;
     };
