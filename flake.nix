@@ -89,6 +89,28 @@
           ++ hostProfile.extraModules
           ++ extraModules;
         };
+      personalDarwinConfig = {
+        extraModules = [
+          {
+            homebrew.casks = [
+              "discord"
+              "steam"
+            ];
+            home-manager.users.ncwade = {
+              imports = [
+                nix-dotfiles.homeManagerModules.rex
+                defense-unicorns.homeManagerModules.default
+                ./programs/antigravity.nix
+              ];
+              programs.pi = {
+                enable = true;
+                apertureBaseUrl = "https://aperture.tailf3d82.ts.net";
+                defaultModel = "tycho/inkling-2-mini";
+              };
+            };
+          }
+        ];
+      };
     in
     {
       nixosConfigurations.tycho = tychoSystem;
@@ -114,28 +136,8 @@
       };
 
       darwinConfigurations = {
-        luna = mkDarwinHost "luna" {
-          extraModules = [
-            {
-              homebrew.casks = [
-                "discord"
-                "steam"
-              ];
-              home-manager.users.ncwade = {
-                imports = [
-                  nix-dotfiles.homeManagerModules.rex
-                  defense-unicorns.homeManagerModules.default
-                  ./hosts/luna/antigravity.nix
-                ];
-                programs.pi = {
-                  enable = true;
-                  apertureBaseUrl = "https://aperture.tailf3d82.ts.net";
-                  defaultModel = "tycho/inkling-2-mini";
-                };
-              };
-            }
-          ];
-        };
+        luna = mkDarwinHost "luna" personalDarwinConfig;
+        sungrave = mkDarwinHost "sungrave" personalDarwinConfig;
       }
       // builtins.mapAttrs mkDarwinHost defense-unicorns.lib.darwinHosts;
     };

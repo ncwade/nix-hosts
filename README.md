@@ -59,6 +59,8 @@ preservation checks, operation, and recovery.
 
 ## Use
 
+Personal macOS hosts (`luna` and `sungrave`) share the same configuration; substitute `.#sungrave` when building or switching on Sungrave:
+
 ```console
 nix flake check --no-build --all-systems
 nix build '.#darwinConfigurations.luna.system'

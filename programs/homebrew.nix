@@ -32,6 +32,7 @@
       "font-jetbrains-mono"
       "ghostty"
       "google-gemini"
+      "grok-bot"
       "rectangle-pro"
       "signal"
       "slack"

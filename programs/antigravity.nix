@@ -7,8 +7,8 @@
 
 let
   antigravityKeyPath = "${config.home.homeDirectory}/.ssh/antigravity/signing_ed25519";
-  gitSshSignLuna = pkgs.writeShellApplication {
-    name = "git-ssh-sign-luna";
+  gitSshSignAntigravity = pkgs.writeShellApplication {
+    name = "git-ssh-sign-antigravity";
     runtimeInputs = [ ];
     text = ''
       signing_key="${antigravityKeyPath}"
@@ -61,13 +61,13 @@ let
   };
 in
 {
-  # Scope unattended commit signing to personal repos on Luna only; Defense
+  # Scope unattended commit signing to personal repos on personal macOS hosts; Defense
   # Unicorns repos and interactive (non-Antigravity) sessions continue using
   # 1Password's op-ssh-sign, and core.sshCommand stays 1Password-gated for push.
   programs.git.includes = lib.mkAfter [
     {
       condition = "gitdir/i:~/src/github.com/ncwade/";
-      contents.gpg.ssh.program = "${gitSshSignLuna}/bin/git-ssh-sign-luna";
+      contents.gpg.ssh.program = "${gitSshSignAntigravity}/bin/git-ssh-sign-antigravity";
     }
   ];
 
@@ -75,7 +75,7 @@ in
   # ~/.ssh/config.d/*.conf before `Host *`. Prevent OpenSSH from contacting
   # 1Password or hanging on prompts during unattended Tailscale SSH sessions.
   home.file.".ssh/config.d/antigravity-tycho.conf".text = ''
-    # Managed by nix-hosts (hosts/luna/antigravity.nix).
+    # Managed by nix-hosts (programs/antigravity.nix).
     Match host tycho,tycho.tailf3d82.ts.net,100.107.121.58 exec "test -n \"$ANTIGRAVITY_AGENT\""
         IdentityAgent none
         PubkeyAuthentication no
