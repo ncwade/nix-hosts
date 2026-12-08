@@ -30,6 +30,15 @@
   hardware.cpu.amd.updateMicrocode = true;
   hardware.enableRedistributableFirmware = true;
   hardware.graphics.enable = true;
+  powerManagement.cpuFreqGovernor = "performance";
+  systemd.tmpfiles.rules = [
+    "w /sys/firmware/acpi/platform_profile - - - - performance"
+  ];
+  boot.kernel.sysctl = {
+    "vm.swappiness" = 10;
+    "vm.vfs_cache_pressure" = 50;
+    "vm.compaction_proactiveness" = 0;
+  };
 
   boot.loader.systemd-boot.enable = true;
   boot.loader.systemd-boot.configurationLimit = 10;

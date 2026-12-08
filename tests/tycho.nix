@@ -57,6 +57,11 @@ assert builtins.all (option: builtins.elem option documents.options) [
 assert bootstrap.networking.firewall.allowedTCPPorts == [ 22 ];
 assert bootstrap.networking.firewall.interfaces.tailscale0.allowedTCPPorts == [ 22 ];
 assert bootstrap.hardware.graphics.enable;
+assert bootstrap.powerManagement.cpuFreqGovernor == "performance";
+assert builtins.elem "w /sys/firmware/acpi/platform_profile - - - - performance" bootstrap.systemd.tmpfiles.rules;
+assert bootstrap.boot.kernel.sysctl."vm.swappiness" == 10;
+assert bootstrap.boot.kernel.sysctl."vm.vfs_cache_pressure" == 50;
+assert bootstrap.boot.kernel.sysctl."vm.compaction_proactiveness" == 0;
 assert builtins.all (param: builtins.elem param bootstrap.boot.kernelParams) [
   "amd_iommu=off"
   "amdgpu.gttsize=45056"
@@ -71,6 +76,11 @@ assert bootstrap.services.llama-cpp.settings.host == "127.0.0.1";
 assert bootstrap.services.llama-cpp.settings.port == 8080;
 assert bootstrap.services.llama-cpp.settings.ctx-size == 262144;
 assert bootstrap.services.llama-cpp.settings.parallel == 3;
+assert bootstrap.services.llama-cpp.settings.batch-size == 2048;
+assert bootstrap.services.llama-cpp.settings.ubatch-size == 1024;
+assert bootstrap.services.llama-cpp.settings.threads == 8;
+assert bootstrap.services.llama-cpp.settings.cache-ram == 8192;
+assert bootstrap.services.llama-cpp.settings.fit == "off";
 assert bootstrap.services.llama-cpp.settings.kv-unified == true;
 assert bootstrap.services.llama-cpp.settings.cache-type-k == "q8_0";
 assert bootstrap.services.llama-cpp.settings.cache-type-v == "q8_0";
@@ -93,8 +103,14 @@ assert bootstrap.services.llama-cpp.settings.jinja == true;
 assert bootstrap.services.llama-cpp.settings.device == "ROCm0";
 assert bootstrap.services.llama-cpp.settings.load-mode == "none";
 assert bootstrap.services.llama-cpp.settings.flash-attn == "on";
+assert bootstrap.services.llama-cpp.settings.no-ui == true;
 assert bootstrap.systemd.services.llama-cpp.serviceConfig.PrivateUsers == false;
 assert builtins.elem "render" bootstrap.systemd.services.llama-cpp.serviceConfig.SupplementaryGroups;
+assert bootstrap.systemd.services.llama-cpp.serviceConfig.LimitMEMLOCK == "infinity";
+assert bootstrap.systemd.services.llama-cpp.serviceConfig.MemorySwapMax == 0;
+assert bootstrap.systemd.services.llama-cpp.serviceConfig.Nice == -5;
+assert bootstrap.systemd.services.llama-cpp.serviceConfig.IOSchedulingClass == "best-effort";
+assert bootstrap.systemd.services.llama-cpp.serviceConfig.IOSchedulingPriority == 2;
 assert bootstrap.systemd.services.llama-cpp.environment.ROCBLAS_USE_HIPBLASLT == "1";
 assert
   bootstrap.systemd.services.llama-cpp.unitConfig.ConditionPathExists == [

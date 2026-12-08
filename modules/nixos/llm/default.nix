@@ -315,6 +315,39 @@ in
       default = null;
       description = "KV cache data type for values (--cache-type-v).";
     };
+
+    threads = lib.mkOption {
+      type = lib.types.nullOr lib.types.ints.positive;
+      default = null;
+      description = "Number of CPU threads passed via --threads.";
+    };
+
+    batchSize = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 2048;
+      description = "Logical maximum batch size passed via --batch-size.";
+    };
+
+    ubatchSize = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 512;
+      description = "Physical maximum batch size passed via --ubatch-size.";
+    };
+
+    cacheRam = lib.mkOption {
+      type = lib.types.nullOr lib.types.ints.unsigned;
+      default = null;
+      description = "Maximum host RAM in MiB for prompt cache checkpoints passed via --cache-ram.";
+    };
+
+    fit = lib.mkOption {
+      type = lib.types.enum [
+        "on"
+        "off"
+      ];
+      default = "off";
+      description = "Automatic memory fitting mode passed via --fit.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -359,16 +392,25 @@ in
           alias = cfg.modelAlias;
           ctx-size = cfg.ctxSize;
           parallel = cfg.parallel;
+          batch-size = cfg.batchSize;
+          ubatch-size = cfg.ubatchSize;
+          fit = cfg.fit;
           n-gpu-layers = 99;
           device = deviceName;
           load-mode = "none";
           flash-attn = "on";
           jinja = true;
-          no-webui = true;
+          no-ui = true;
           temp = "1.0";
           top-p = "1.0";
           top-k = 0;
           min-p = "0.0";
+        }
+        // lib.optionalAttrs (cfg.threads != null) {
+          threads = cfg.threads;
+        }
+        // lib.optionalAttrs (cfg.cacheRam != null) {
+          cache-ram = cfg.cacheRam;
         }
         // lib.optionalAttrs cfg.kvUnified {
           kv-unified = true;
@@ -448,6 +490,11 @@ in
         NoNewPrivileges = true;
         ProtectHome = true;
         ReadOnlyPaths = [ cfg.modelsDir ];
+        LimitMEMLOCK = "infinity";
+        MemorySwapMax = 0;
+        Nice = -5;
+        IOSchedulingClass = "best-effort";
+        IOSchedulingPriority = 2;
         RestartSec = lib.mkForce 15;
       };
     };
