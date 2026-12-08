@@ -7,13 +7,17 @@
  *     accounts, mailboxes, messages, get, search, auth_check
  * - All mutating/exfiltration upstream `mail` actions (`send`, `reply`, `move`,
  *   `delete`, `update`, `batch_update`, `batch_delete`, `save_attachment`,
- *   `schema`) and all non-mail upstream tools (`calendar`, `reminder`,
- *   `contact`, `apple-pim`) are rejected before reaching the upstream server.
+ *   `schema`) and disallowed upstream tools (`calendar`, `reminder`,
+ *   `apple-pim`) are rejected before reaching the upstream server.
  * - `auth_check` parameter `trustedSenders` is rejected to prevent arbitrary
  *   filesystem path probing.
  * - Exposes one locally implemented tool, `save_draft`, which saves drafts to
  *   Apple Mail's Drafts folder via osascript (`on run argv`, no shell or
  *   AppleScript interpolation) and never sends mail.
+ * - Upstream `contact` tool is filtered to read + non-destructive write actions ONLY:
+ *     list, search, get, create, update
+ *   (`delete`, `schema`, `groups`, `containers` are rejected before reaching
+ *   the upstream server).
  */
 
 import { execFile, spawn } from "node:child_process";
@@ -48,6 +52,54 @@ const ALLOWED_MAIL_PROPERTIES = new Set([
   "query",
   "field",
   "format",
+]);
+
+const CONTACT_TOOL = "contact";
+const ALLOWED_CONTACT_ACTIONS = [
+  "list",
+  "search",
+  "get",
+  "create",
+  "update",
+];
+const ALLOWED_CONTACT_ACTION_SET = new Set(ALLOWED_CONTACT_ACTIONS);
+const ALLOWED_CONTACT_PROPERTIES = new Set([
+  "action",
+  "fields",
+  "dryRun",
+  "id",
+  "group",
+  "query",
+  "limit",
+  "name",
+  "firstName",
+  "lastName",
+  "middleName",
+  "namePrefix",
+  "nameSuffix",
+  "nickname",
+  "previousFamilyName",
+  "phoneticGivenName",
+  "phoneticMiddleName",
+  "phoneticFamilyName",
+  "phoneticOrganizationName",
+  "organization",
+  "jobTitle",
+  "department",
+  "contactType",
+  "email",
+  "phone",
+  "emails",
+  "phones",
+  "addresses",
+  "urls",
+  "socialProfiles",
+  "instantMessages",
+  "relations",
+  "birthday",
+  "dates",
+  "notes",
+  "container",
 ]);
 
 const SAVE_DRAFT_SCRIPT =
@@ -297,34 +349,34 @@ function validateUpstreamToolCall(msg) {
   }
 
   const toolName = params.name;
-  if (toolName !== ALLOWED_TOOL) {
-    return `Blocked by read-only policy: tool '${String(toolName)}' is disabled. Only read-only '${ALLOWED_TOOL}' actions and '${SAVE_DRAFT_TOOL_NAME}' are allowed.`;
-  }
-
   const args = params.arguments && typeof params.arguments === "object" ? params.arguments : {};
   const action = args.action;
-  if (typeof action !== "string" || !ALLOWED_ACTION_SET.has(action)) {
-    return `Blocked by read-only policy: mail action '${String(action)}' is not permitted. Allowed actions: ${ALLOWED_MAIL_ACTIONS.join(", ")}.`;
+
+  if (toolName === ALLOWED_TOOL) {
+    if (typeof action !== "string" || !ALLOWED_ACTION_SET.has(action)) {
+      return `Blocked by read-only policy: mail action '${String(action)}' is not permitted. Allowed actions: ${ALLOWED_MAIL_ACTIONS.join(", ")}.`;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(args, "trustedSenders")) {
+      return "Blocked by read-only policy: 'trustedSenders' path parameter is disabled.";
+    }
+
+    return null;
   }
 
-  if (Object.prototype.hasOwnProperty.call(args, "trustedSenders")) {
-    return "Blocked by read-only policy: 'trustedSenders' path parameter is disabled.";
+  if (toolName === CONTACT_TOOL) {
+    if (typeof action !== "string" || !ALLOWED_CONTACT_ACTION_SET.has(action)) {
+      return `Blocked by policy: contact action '${String(action)}' is not permitted. Allowed actions: ${ALLOWED_CONTACT_ACTIONS.join(", ")}.`;
+    }
+
+    return null;
   }
 
-  return null;
+  return `Blocked by policy: tool '${String(toolName)}' is disabled. Only read-only '${ALLOWED_TOOL}' actions, '${SAVE_DRAFT_TOOL_NAME}', and non-destructive '${CONTACT_TOOL}' actions are allowed.`;
 }
 
-function filterToolsListResponse(msg) {
-  const rawTools = msg?.result?.tools;
-  if (!Array.isArray(rawTools)) return msg;
-
-  const mailTool = rawTools.find((t) => t && t.name === ALLOWED_TOOL);
-  if (!mailTool) {
-    return {
-      ...msg,
-      result: { ...msg.result, tools: [SAVE_DRAFT_TOOL] },
-    };
-  }
+function buildFilteredMailTool(mailTool) {
+  if (!mailTool) return null;
 
   const rawProps = mailTool.inputSchema?.properties ?? {};
   const filteredProps = {};
@@ -341,7 +393,7 @@ function filterToolsListResponse(msg) {
     }
   }
 
-  const filteredMail = {
+  return {
     ...mailTool,
     description:
       "Read-only Apple Mail access via local Mail.app / Envelope Index. " +
@@ -359,12 +411,70 @@ function filterToolsListResponse(msg) {
       openWorldHint: false,
     },
   };
+}
+
+function buildFilteredContactTool(contactTool) {
+  if (!contactTool) return null;
+
+  const rawProps = contactTool.inputSchema?.properties ?? {};
+  const filteredProps = {};
+  for (const [k, v] of Object.entries(rawProps)) {
+    if (!ALLOWED_CONTACT_PROPERTIES.has(k)) continue;
+    if (k === "action" && v && typeof v === "object") {
+      filteredProps.action = {
+        ...v,
+        enum: [...ALLOWED_CONTACT_ACTIONS],
+        description: `Contact operation (${ALLOWED_CONTACT_ACTIONS.join(", ")})`,
+      };
+    } else if (k === "id" && v && typeof v === "object") {
+      filteredProps.id = {
+        ...v,
+        description: "Contact ID (get/update)",
+      };
+    } else {
+      filteredProps[k] = v;
+    }
+  }
+
+  return {
+    ...contactTool,
+    description:
+      "Apple Contacts access via local macOS Contacts framework. " +
+      `Allowed actions: ${ALLOWED_CONTACT_ACTIONS.join(", ")}. ` +
+      "Destructive action (delete) is disabled.",
+    inputSchema: {
+      ...(contactTool.inputSchema || { type: "object" }),
+      properties: filteredProps,
+      required: ["action"],
+    },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+  };
+}
+
+function filterToolsListResponse(msg) {
+  const rawTools = msg?.result?.tools;
+  if (!Array.isArray(rawTools)) return msg;
+
+  const mailTool = rawTools.find((t) => t && t.name === ALLOWED_TOOL);
+  const contactTool = rawTools.find((t) => t && t.name === CONTACT_TOOL);
+
+  const filteredMail = buildFilteredMailTool(mailTool);
+  const filteredContact = buildFilteredContactTool(contactTool);
 
   return {
     ...msg,
     result: {
       ...msg.result,
-      tools: [filteredMail, SAVE_DRAFT_TOOL],
+      tools: [
+        ...(filteredMail ? [filteredMail] : []),
+        SAVE_DRAFT_TOOL,
+        ...(filteredContact ? [filteredContact] : []),
+      ],
     },
   };
 }

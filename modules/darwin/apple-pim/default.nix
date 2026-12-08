@@ -30,7 +30,7 @@ let
       items = [ ];
     };
     contacts = {
-      enabled = false;
+      enabled = true;
       mode = "all";
       items = [ ];
     };
@@ -41,7 +41,7 @@ let
 in
 {
   options.personal.applePim = {
-    enable = lib.mkEnableOption "read-only Apple Mail MCP server via apple-pim and mcp-proxy";
+    enable = lib.mkEnableOption "filtered Apple Mail and Contacts MCP server via apple-pim and mcp-proxy";
 
     package = lib.mkOption {
       type = lib.types.package;
@@ -100,7 +100,8 @@ in
     home-manager.users.${username}.home.file.".config/apple-pim/config.json".text = pimConfigJson + "\n";
 
     # Install Developer ID-signed Apple PIM Helper.app at a stable path outside /nix/store
-    # so Full Disk Access and Automation grants survive darwin-rebuild switches.
+    # so Full Disk Access, Automation, and Contacts TCC grants (kTCCServiceAddressBook)
+    # survive darwin-rebuild switches.
     # Keep the version stamp outside the .app bundle so its sealed signature stays intact.
     system.activationScripts.postActivation.text = ''
       /usr/bin/install -d -o ${lib.escapeShellArg username} -g staff -m 0755 ${lib.escapeShellArg appsDir}
@@ -126,7 +127,7 @@ in
       fi
     '';
 
-    # Runs in the user GUI session so Apple PIM Helper.app can access Mail.app and Envelope Index.
+    # Runs in the user GUI session so Apple PIM Helper.app can access Mail.app, Envelope Index, and Contacts.
     launchd.user.agents.apple-pim-mcp = {
       path = [
         pkgs.nodejs

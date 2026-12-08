@@ -33,7 +33,7 @@ assert lib.hasInfix "/System/Applications/Mail.app" mailAgent.command;
 assert pimCfg.mail.enabled == true;
 assert pimCfg.calendars.enabled == false;
 assert pimCfg.reminders.enabled == false;
-assert pimCfg.contacts.enabled == false;
+assert pimCfg.contacts.enabled == true;
 assert lib.hasInfix "--host 127.0.0.1 --port 8788 --pass-environment" agent.command;
 assert agentCfg.EnvironmentVariables.APPLE_PIM_HELPER_APP == "/Users/ncwade/Applications/Apple PIM Helper.app";
 assert agentCfg.EnvironmentVariables.APPLE_PIM_DEFAULT_FROM == "me@ncwade.com";

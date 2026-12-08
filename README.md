@@ -59,7 +59,7 @@ preservation checks, operation, and recovery.
 
 ## Use
 
-Personal macOS hosts (`luna` and `sungrave`) share the base configuration, while `sungrave` (`hosts/sungrave`) additionally hosts read-only Apple Mail via `apple-pim` over Tailscale Services; substitute `.#sungrave` when building or switching on Sungrave:
+Personal macOS hosts (`luna` and `sungrave`) share the base configuration, while `sungrave` (`hosts/sungrave`) additionally hosts filtered Apple Mail (read-only + draft saving) and Contacts (read/create/update, no delete) via `apple-pim` over Tailscale Services; substitute `.#sungrave` when building or switching on Sungrave:
 
 ```console
 nix flake check --no-build --all-systems

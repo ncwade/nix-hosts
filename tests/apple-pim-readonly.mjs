@@ -119,8 +119,8 @@ try {
   const tools = listRes.result.tools;
   assert.deepEqual(
     tools.map((t) => t.name),
-    ["mail", "save_draft"],
-    `expected ['mail', 'save_draft'], got ${tools.map((t) => t.name)}`,
+    ["mail", "save_draft", "contact"],
+    `expected ['mail', 'save_draft', 'contact'], got ${tools.map((t) => t.name)}`,
   );
 
   const mailTool = tools[0];
@@ -168,6 +168,47 @@ try {
     );
   }
 
+  const contactTool = tools.find((t) => t.name === "contact");
+  assert.ok(contactTool, "expected 'contact' tool in tools/list");
+  assert.deepEqual(contactTool.inputSchema.properties.action.enum, [
+    "list",
+    "search",
+    "get",
+    "create",
+    "update",
+  ]);
+  assert.equal(contactTool.annotations.destructiveHint, false);
+  assert.equal(contactTool.annotations.readOnlyHint, false);
+  assert.doesNotMatch(contactTool.inputSchema.properties.id.description, /delete/i);
+  for (const field of [
+    "id",
+    "query",
+    "limit",
+    "name",
+    "firstName",
+    "lastName",
+    "organization",
+    "jobTitle",
+    "email",
+    "phone",
+    "emails",
+    "phones",
+    "dryRun",
+    "fields",
+  ]) {
+    assert.ok(
+      Object.prototype.hasOwnProperty.call(contactTool.inputSchema.properties, field),
+      `contact schema missing '${field}'`,
+    );
+  }
+  for (const forbiddenProp of ["configDir", "profile"]) {
+    assert.equal(
+      Object.prototype.hasOwnProperty.call(contactTool.inputSchema.properties, forbiddenProp),
+      false,
+      `forbidden property '${forbiddenProp}' should not appear in filtered contact schema`,
+    );
+  }
+
   let nextId = 10;
   const blockedCalls = [
     { name: "mail", arguments: { action: "send", to: ["a@b.com"], subject: "x", body: "y" } },
@@ -181,9 +222,13 @@ try {
     { name: "mail", arguments: { action: "save_attachment", id: "1" } },
     { name: "mail", arguments: { action: "schema" } },
     { name: "mail", arguments: { action: "auth_check", id: "1", trustedSenders: "/etc/passwd" } },
+    { name: "contact", arguments: { action: "delete", id: "fake-id" } },
+    { name: "contact", arguments: { action: "delete", id: "fake-id", dryRun: true } },
+    { name: "contact", arguments: { action: "schema" } },
+    { name: "contact", arguments: { action: "groups" } },
+    { name: "contact", arguments: { action: "containers" } },
     { name: "calendar", arguments: { action: "list" } },
     { name: "reminder", arguments: { action: "lists" } },
-    { name: "contact", arguments: { action: "list" } },
     { name: "apple-pim", arguments: { action: "status" } },
   ];
 
@@ -191,7 +236,43 @@ try {
     const res = await rpc("tools/call", call, nextId++);
     assert.equal(res.result.isError, true, `expected isError=true for ${JSON.stringify(call)}`);
     const payload = JSON.parse(res.result.content[0].text);
-    assert.match(payload.error, /^Blocked by read-only policy:/);
+    const pattern = call.name === "mail" ? /^Blocked by read-only policy:/ : /^Blocked by (?:read-only )?policy:/;
+    assert.match(payload.error, pattern);
+  }
+
+  // Verify non-mutating contact create/update dryRun calls pass through the filter.
+  const dryRunContactCalls = [
+    {
+      name: "contact",
+      arguments: {
+        action: "create",
+        dryRun: true,
+        firstName: "Grok",
+        lastName: "PIM Test",
+        organization: "Test Org",
+      },
+      expectedAction: "create",
+    },
+    {
+      name: "contact",
+      arguments: {
+        action: "update",
+        dryRun: true,
+        id: "fake-id",
+        organization: "Updated Org",
+      },
+      expectedAction: "update",
+    },
+  ];
+  for (const { name, arguments: args, expectedAction } of dryRunContactCalls) {
+    const res = await rpc("tools/call", { name, arguments: args }, nextId++);
+    assert.notEqual(res.result.isError, true, `unexpected error for contact dryRun ${expectedAction}`);
+    const rawText = res.result.content?.[0]?.text ?? "";
+    const sepIdx = rawText.indexOf("\n\n");
+    const jsonText = sepIdx === -1 ? rawText : rawText.slice(sepIdx + 2);
+    const parsed = JSON.parse(jsonText);
+    assert.equal(parsed.dryRun, true);
+    assert.equal(parsed.action, expectedAction);
   }
 
   // Verify save_draft input validation rejects incomplete/unsafe inputs.
@@ -284,8 +365,10 @@ try {
       ok: true,
       exposedTools: tools.map((t) => t.name),
       allowedMailActions: mailTool.inputSchema.properties.action.enum,
+      allowedContactActions: contactTool.inputSchema.properties.action.enum,
       blockedCasesVerified: blockedCalls.length,
       validationCasesVerified: invalidDraftCalls.length,
+      dryRunContactCasesVerified: dryRunContactCalls.length,
       liveResult,
     }),
   );
