@@ -55,6 +55,90 @@ let
   mmprojPath = lib.optionalString (cfg.mmprojFile != null) "${cfg.modelsDir}/${cfg.mmprojFile}";
   dsparkPath = "${cfg.modelsDir}/${cfg.dspark.file}";
   dflash2Path = "${cfg.modelsDir}/${cfg.dflash2.file}";
+  routerMode = cfg.extraModels != { };
+  presetPath = "/etc/llama-cpp/models-preset.ini";
+
+  presetLine = key: val: "${key} = ${val}";
+  modelsPresetText =
+    let
+      sharedLines =
+        [
+          (presetLine "device" deviceName)
+          (presetLine "n-gpu-layers" "99")
+          (presetLine "fit" cfg.fit)
+          (presetLine "flash-attn" "on")
+          (presetLine "jinja" "true")
+          (presetLine "load-mode" "none")
+          (presetLine "parallel" (toString cfg.parallel))
+          (presetLine "batch-size" (toString cfg.batchSize))
+          (presetLine "ubatch-size" (toString cfg.ubatchSize))
+        ]
+        ++ lib.optional (cfg.threads != null) (presetLine "threads" (toString cfg.threads))
+        ++ lib.optional (cfg.cacheRam != null) (presetLine "cache-ram" (toString cfg.cacheRam))
+        ++ lib.optional cfg.kvUnified (presetLine "kv-unified" "true")
+        ++ lib.optional (cfg.cacheTypeK != null) (presetLine "cache-type-k" cfg.cacheTypeK)
+        ++ lib.optional (cfg.cacheTypeV != null) (presetLine "cache-type-v" cfg.cacheTypeV)
+        ++ [
+          (presetLine "temp" "1.0")
+          (presetLine "top-k" "0")
+          (presetLine "top-p" "1.0")
+          (presetLine "min-p" "0.0")
+        ]
+        ++ lib.optional (cfg.mmprojFile != null) (presetLine "mmproj" mmprojPath)
+        ++ lib.optionals cfg.dspark.enable [
+          (presetLine "spec-type" "draft-dspark")
+          (presetLine "spec-draft-model" dsparkPath)
+          (presetLine "spec-draft-n-max" "2")
+          (presetLine "spec-draft-ngl" "99")
+          (presetLine "spec-draft-device" deviceName)
+        ]
+        ++ lib.optionals cfg.dflash2.enable [
+          (presetLine "spec-type" "draft-dflash2")
+          (presetLine "spec-draft-model" dflash2Path)
+          (presetLine "spec-draft-device" deviceName)
+          (presetLine "spec-draft-ngl" "99")
+          (presetLine "spec-draft-n-max" (toString cfg.dflash2.nMax))
+          (presetLine "spec-draft-n-min" (toString cfg.dflash2.nMin))
+          (presetLine "spec-draft-p-min" cfg.dflash2.pMin)
+          (presetLine "spec-draft-sampling" cfg.dflash2.sampling)
+        ]
+        ++ [
+          (presetLine "stop-timeout" (toString cfg.router.stopTimeout))
+        ];
+
+      primarySection = [
+        "[${cfg.modelAlias}]"
+        (presetLine "model" modelPath)
+        (presetLine "ctx-size" (toString cfg.ctxSize))
+        (presetLine "load-on-startup" "true")
+      ];
+
+      extraSections = lib.concatMap (
+        name:
+        let
+          m = cfg.extraModels.${name};
+        in
+        [
+          ""
+          "[${name}]"
+          (presetLine "model" "${cfg.modelsDir}/${m.modelFile}")
+          (presetLine "ctx-size" (toString m.ctxSize))
+          (presetLine "load-on-startup" (lib.boolToString m.loadOnStartup))
+        ]
+      ) (builtins.attrNames cfg.extraModels);
+    in
+    lib.concatStringsSep "\n" (
+      [
+        "version = 1"
+        ""
+        "[*]"
+      ]
+      ++ sharedLines
+      ++ [ "" ]
+      ++ primarySection
+      ++ extraSections
+      ++ [ "" ]
+    );
 
   fetchFiles =
     [
@@ -348,6 +432,45 @@ in
       default = "off";
       description = "Automatic memory fitting mode passed via --fit.";
     };
+
+    extraModels = lib.mkOption {
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            modelFile = lib.mkOption {
+              type = lib.types.str;
+              description = "GGUF filename relative to personal.llm.modelsDir.";
+            };
+            ctxSize = lib.mkOption {
+              type = lib.types.ints.positive;
+              default = 65536;
+              description = "Context window size for this preset entry.";
+            };
+            loadOnStartup = lib.mkOption {
+              type = lib.types.bool;
+              default = false;
+              description = "Whether llama-server router loads this model automatically on startup.";
+            };
+          };
+        }
+      );
+      default = { };
+      description = "Additional model aliases served alongside modelAlias via llama-server router mode.";
+    };
+
+    router = {
+      modelsMax = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 1;
+        description = "Maximum simultaneously loaded models in router mode (--models-max).";
+      };
+
+      stopTimeout = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 15;
+        description = "Seconds to wait before terminating an unloaded child model in router mode.";
+      };
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -380,70 +503,85 @@ in
 
     environment.systemPackages = [ fetchModels ];
 
+    environment.etc."llama-cpp/models-preset.ini" = lib.mkIf routerMode {
+      text = modelsPresetText;
+    };
+
     services.llama-cpp = {
       enable = true;
       package = cfg.package;
       openFirewall = false;
       settings =
-        {
-          host = "127.0.0.1";
-          port = cfg.port;
-          model = modelPath;
-          alias = cfg.modelAlias;
-          ctx-size = cfg.ctxSize;
-          parallel = cfg.parallel;
-          batch-size = cfg.batchSize;
-          ubatch-size = cfg.ubatchSize;
-          fit = cfg.fit;
-          n-gpu-layers = 99;
-          device = deviceName;
-          load-mode = "none";
-          flash-attn = "on";
-          jinja = true;
-          no-ui = true;
-          temp = "1.0";
-          top-p = "1.0";
-          top-k = 0;
-          min-p = "0.0";
-        }
-        // lib.optionalAttrs (cfg.threads != null) {
-          threads = cfg.threads;
-        }
-        // lib.optionalAttrs (cfg.cacheRam != null) {
-          cache-ram = cfg.cacheRam;
-        }
-        // lib.optionalAttrs cfg.kvUnified {
-          kv-unified = true;
-        }
-        // lib.optionalAttrs (cfg.cacheTypeK != null) {
-          cache-type-k = cfg.cacheTypeK;
-        }
-        // lib.optionalAttrs (cfg.cacheTypeV != null) {
-          cache-type-v = cfg.cacheTypeV;
-        }
-        // lib.optionalAttrs (cfg.mmprojFile != null) {
-          mmproj = mmprojPath;
-        }
-        // lib.optionalAttrs cfg.dspark.enable {
-          model-draft = dsparkPath;
-          spec-type = "draft-dspark";
-          spec-draft-n-max = 2;
-          n-gpu-layers-draft = 99;
-          spec-draft-device = deviceName;
-        }
-        // lib.optionalAttrs cfg.dflash2.enable {
-          spec-draft-model = dflash2Path;
-          spec-type = "draft-dflash2";
-          spec-draft-n-max = cfg.dflash2.nMax;
-          spec-draft-n-min = cfg.dflash2.nMin;
-          spec-draft-sampling = cfg.dflash2.sampling;
-          spec-draft-p-min = cfg.dflash2.pMin;
-          spec-draft-ngl = 99;
-          spec-draft-device = deviceName;
-        };
+        if routerMode then
+          {
+            host = "127.0.0.1";
+            port = cfg.port;
+            models-preset = presetPath;
+            models-max = cfg.router.modelsMax;
+            models-autoload = true;
+            no-ui = true;
+          }
+        else
+          {
+            host = "127.0.0.1";
+            port = cfg.port;
+            model = modelPath;
+            alias = cfg.modelAlias;
+            ctx-size = cfg.ctxSize;
+            parallel = cfg.parallel;
+            batch-size = cfg.batchSize;
+            ubatch-size = cfg.ubatchSize;
+            fit = cfg.fit;
+            n-gpu-layers = 99;
+            device = deviceName;
+            load-mode = "none";
+            flash-attn = "on";
+            jinja = true;
+            no-ui = true;
+            temp = "1.0";
+            top-p = "1.0";
+            top-k = 0;
+            min-p = "0.0";
+          }
+          // lib.optionalAttrs (cfg.threads != null) {
+            threads = cfg.threads;
+          }
+          // lib.optionalAttrs (cfg.cacheRam != null) {
+            cache-ram = cfg.cacheRam;
+          }
+          // lib.optionalAttrs cfg.kvUnified {
+            kv-unified = true;
+          }
+          // lib.optionalAttrs (cfg.cacheTypeK != null) {
+            cache-type-k = cfg.cacheTypeK;
+          }
+          // lib.optionalAttrs (cfg.cacheTypeV != null) {
+            cache-type-v = cfg.cacheTypeV;
+          }
+          // lib.optionalAttrs (cfg.mmprojFile != null) {
+            mmproj = mmprojPath;
+          }
+          // lib.optionalAttrs cfg.dspark.enable {
+            model-draft = dsparkPath;
+            spec-type = "draft-dspark";
+            spec-draft-n-max = 2;
+            n-gpu-layers-draft = 99;
+            spec-draft-device = deviceName;
+          }
+          // lib.optionalAttrs cfg.dflash2.enable {
+            spec-draft-model = dflash2Path;
+            spec-type = "draft-dflash2";
+            spec-draft-n-max = cfg.dflash2.nMax;
+            spec-draft-n-min = cfg.dflash2.nMin;
+            spec-draft-sampling = cfg.dflash2.sampling;
+            spec-draft-p-min = cfg.dflash2.pMin;
+            spec-draft-ngl = 99;
+            spec-draft-device = deviceName;
+          };
     };
 
     systemd.services.llama-cpp = {
+      restartTriggers = lib.optional routerMode config.environment.etc."llama-cpp/models-preset.ini".source;
       unitConfig.ConditionPathExists =
         [ modelPath ]
         ++ lib.optional (cfg.mmprojFile != null) mmprojPath

@@ -15,5 +15,10 @@
     threads = 8;
     cacheRam = 8192;
     dflash2.enable = true;
+    extraModels."inkling-2-mini-wargaming" = {
+      modelFile = "Inkling-2-Mini-Phase2-V3-A2-SFT-Q4_K_M-UD.gguf";
+      ctxSize = 65536;
+      loadOnStartup = false;
+    };
   };
 }
