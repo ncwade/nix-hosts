@@ -3,6 +3,7 @@
   imports = [
     ../../modules/darwin/tailnet-services
     ../../modules/darwin/apple-pim
+    ../../modules/darwin/signal-mcp
   ];
 
   power.sleep.computer = "never";
@@ -29,5 +30,13 @@
     serviceName = "pim";
     tailnetDomain = "tailf3d82.ts.net";
     defaultFromAccount = "me@ncwade.com";
+  };
+
+  personal.signalMcp = {
+    enable = true;
+    port = 8789;
+    serviceName = "signal";
+    tailnetDomain = "tailf3d82.ts.net";
+    enableSend = false;
   };
 }
