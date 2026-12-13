@@ -4,6 +4,7 @@
     ../../modules/darwin/tailnet-services
     ../../modules/darwin/apple-pim
     ../../modules/darwin/signal-mcp
+    ../../modules/darwin/antigravity-remote
   ];
 
   power.sleep.computer = "never";
@@ -38,5 +39,10 @@
     serviceName = "signal";
     tailnetDomain = "tailf3d82.ts.net";
     enableSend = false;
+  };
+
+  personal.antigravityRemote = {
+    enable = true;
+    instanceName = "sungrave";
   };
 }
