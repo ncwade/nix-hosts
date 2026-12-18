@@ -51,7 +51,7 @@ in {
       path = [ pkgs.openssl pkgs.openssh pkgs.coreutils ];
       script = ''
         set -euo pipefail
-        for secret in postgres jwt bootstrap; do
+        for secret in postgres jwt bootstrap book_request_encryption_key; do
           file=/var/lib/bookorbit/secrets/$secret
           if [ ! -e "$file" ]; then
             openssl rand -hex 32 > "$file.tmp"
@@ -102,6 +102,7 @@ in {
           POSTGRES_PASSWORD_FILE = "/run/secrets/postgres";
           JWT_SECRET_FILE = "/run/secrets/jwt";
           SETUP_BOOTSTRAP_TOKEN_FILE = "/run/secrets/bootstrap";
+          BOOK_REQUEST_ENCRYPTION_KEY_FILE = "/run/secrets/book_request_encryption_key";
           APP_URL = cfg.url;
           CLIENT_URL = cfg.url;
           APP_DATA_PATH = "/data";

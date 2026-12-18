@@ -30,6 +30,8 @@ assert lib.hasInfix "/var/lib/libation/AccountsSettings.json" (builtins.toJSON t
 assert !(t.fileSystems ? "/srv/books");
 assert !t.services.audiobookshelf.enable;
 assert t.virtualisation.oci-containers.containers.bookorbit.user == "2000:2000";
+assert t.virtualisation.oci-containers.containers.bookorbit.environment.BOOK_REQUEST_ENCRYPTION_KEY_FILE == "/run/secrets/book_request_encryption_key";
+assert lib.hasInfix "book_request_encryption_key" t.systemd.services.bookorbit-secrets.script;
 assert lib.hasInfix "@sha256:" t.virtualisation.oci-containers.containers.bookorbit.image;
 assert lib.hasInfix "@sha256:" t.virtualisation.oci-containers.containers.bookorbit-db.image;
 assert builtins.all (p: !(lib.hasPrefix "/mnt/" p)) t.virtualisation.oci-containers.containers.bookorbit.volumes;
