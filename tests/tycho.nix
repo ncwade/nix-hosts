@@ -169,6 +169,7 @@ assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BI
 assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_OIDC_ADMIN_GROUP == "home-monitoring-admin";
 assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_OIDC_TAILSCALE_ISSUER == "https://idp.tailf3d82.ts.net";
 assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_ALLOW_LAN_OIDC == "true";
+assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_DOWNLOAD_ALLOW_LOOPBACK == "true";
 assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_COOKIE_SECURE == "always";
 assert builtins.all (v: builtins.elem v bootstrap.virtualisation.oci-containers.containers.bindery.volumes) [
   "/var/lib/bindery:/config"

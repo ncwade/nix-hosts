@@ -378,6 +378,7 @@ in
           BINDERY_OIDC_GROUP_CLAIM = "groups";
           BINDERY_OIDC_TAILSCALE_ISSUER = cfg.oidc.issuer;
           BINDERY_ALLOW_LAN_OIDC = "true";
+          BINDERY_DOWNLOAD_ALLOW_LOOPBACK = "true";
           BINDERY_COOKIE_SECURE = "always";
           BINDERY_PUID = "2000";
           BINDERY_PGID = "2000";
