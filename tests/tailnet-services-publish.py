@@ -51,7 +51,7 @@ class PublisherTest(unittest.TestCase):
         for app, port, redirect in [('bindery', 8787, 8788), ('bookorbit', 3000, 3001),
                                     ('contingencies', 3004, 3005), ('grafana', 3002, 3003),
                                     ('home-assistant', 8123, 8124), ('llm', 8080, 8081),
-                                    ('nzbget', 6789, 6790), ('prowlarr', 9696, 9697)]:
+                                    ('nzbget', 6791, 6790), ('prowlarr', 9698, 9697)]:
             expected += [['serve', f'--service=svc:{app}', '--https=443', f'http://127.0.0.1:{port}'],
                          ['serve', f'--service=svc:{app}', '--http=80', f'http://127.0.0.1:{redirect}']]
         self.assertEqual(endpoints, expected)

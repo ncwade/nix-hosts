@@ -15,7 +15,8 @@ let
   # that switching publication does not restart apps, machine access, or SSO.
   unaffected = [ "tailscaled" "rex-login-server" "rex-tailscale-serve" "tsidp"
     "home-monitoring" "podman-bookorbit" "podman-bookorbit-db" "podman-bindery"
-    "nzbget" "prowlarr" "nginx" "llama-cpp"
+    "nzbget" "prowlarr" "nzb-oidc-register" "nzb-oauth2-proxy-nzbget" "nzb-oauth2-proxy-prowlarr"
+    "nginx" "llama-cpp"
     "bookorbit-serve" "bookorbit-kindle" "bookorbit-kindle-sync" "bookorbit-audible"
     "bookorbit-alert-check" "contingencies" ];
   unitText = c: name: c.systemd.units."${name}.service".text;
@@ -37,8 +38,8 @@ assert services.personal.tailnetServices.services.contingencies.port == 3004;
 assert services.personal.tailnetServices.services.home-assistant.port == 8123;
 assert services.personal.tailnetServices.services.grafana.port == 3002;
 assert services.personal.tailnetServices.services.llm.port == 8080;
-assert services.personal.tailnetServices.services.nzbget.port == 6789;
-assert services.personal.tailnetServices.services.prowlarr.port == 9696;
+assert services.personal.tailnetServices.services.nzbget.port == 6791;
+assert services.personal.tailnetServices.services.prowlarr.port == 9698;
 assert builtins.attrNames services.personal.tailnetServices.services == [ "bindery" "bookorbit" "contingencies" "grafana" "home-assistant" "llm" "nzbget" "prowlarr" ];
 assert services.networking.firewall.allowedTCPPorts == legacy.networking.firewall.allowedTCPPorts;
 assert services.networking.firewall.interfaces == legacy.networking.firewall.interfaces;

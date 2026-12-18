@@ -137,16 +137,26 @@ assert bootstrap.services.nzbget.user == "nzbget";
 assert bootstrap.services.nzbget.group == "bookorbit";
 assert bootstrap.services.nzbget.settings.ControlIP == "127.0.0.1";
 assert bootstrap.services.nzbget.settings.ControlPort == 6789;
+assert bootstrap.services.nzbget.settings.ControlUsername == "";
+assert bootstrap.services.nzbget.settings.ControlPassword == "";
 assert bootstrap.services.nzbget.settings.MainDir == "/srv/books/.nzb-downloads";
 assert bootstrap.services.nzbget.settings.DestDir == "/srv/books/.nzb-downloads/complete";
 assert bootstrap.services.nzbget.settings.UMask == "0002";
-assert !(bootstrap.services.nzbget.settings ? ControlPassword);
 assert bootstrap.services.prowlarr.enable;
 assert !bootstrap.services.prowlarr.openFirewall;
 assert bootstrap.services.prowlarr.settings.server.bindaddress == "127.0.0.1";
 assert bootstrap.services.prowlarr.settings.server.port == 9696;
+assert bootstrap.services.prowlarr.settings.auth.method == "External";
+assert bootstrap.services.prowlarr.settings.auth.required == "DisabledForLocalAddresses";
+assert bootstrap.systemd.services ? nzb-oidc-register;
+assert bootstrap.systemd.services ? nzb-oauth2-proxy-nzbget;
+assert bootstrap.systemd.services ? nzb-oauth2-proxy-prowlarr;
+assert builtins.elem "nzb-oidc-register.service" bootstrap.systemd.services.podman-bindery.requires;
+assert builtins.elem "nzb-oidc-register.service" bootstrap.systemd.services.nzb-oauth2-proxy-nzbget.requires;
+assert builtins.elem "nzb-oidc-register.service" bootstrap.systemd.services.nzb-oauth2-proxy-prowlarr.requires;
 assert bootstrap.virtualisation.oci-containers.containers.bindery.user == "2000:2000";
 assert bootstrap.virtualisation.oci-containers.containers.bindery.ports == [];
+assert bootstrap.virtualisation.oci-containers.containers.bindery.environmentFiles == [ "/var/lib/nzb-oidc/bindery.env" ];
 assert host.pkgs.lib.hasInfix "@sha256:" bootstrap.virtualisation.oci-containers.containers.bindery.image;
 assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_PORT == "8787";
 assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_LIBRARY_DIR == "/books/ebooks";
@@ -155,6 +165,11 @@ assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BI
 assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_DOWNLOAD_PATH_REMAP == "/srv/books/.nzb-downloads/complete:/books/.nzb-downloads/complete";
 assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_TRUSTED_PROXY == "127.0.0.1/32,::1/128";
 assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_OIDC_REDIRECT_BASE_URL == "https://bindery.tailf3d82.ts.net";
+assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_LOCAL_AUTH_ENABLED == "false";
+assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_OIDC_ADMIN_GROUP == "home-monitoring-admin";
+assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_OIDC_TAILSCALE_ISSUER == "https://idp.tailf3d82.ts.net";
+assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_ALLOW_LAN_OIDC == "true";
+assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_COOKIE_SECURE == "always";
 assert builtins.all (v: builtins.elem v bootstrap.virtualisation.oci-containers.containers.bindery.volumes) [
   "/var/lib/bindery:/config"
   "/srv/books:/books"

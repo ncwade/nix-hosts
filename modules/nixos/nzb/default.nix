@@ -18,6 +18,66 @@ let
       ];
       locations."/".return = "308 ${app.url}$request_uri";
     };
+  mkOauth2ProxyService =
+    {
+      name,
+      proxyPort,
+      upstreamPort,
+      url,
+      upstreamUnit,
+    }:
+    lib.nameValuePair "nzb-oauth2-proxy-${name}" {
+      description = "OIDC proxy (tsidp) for ${name}";
+      wantedBy = [ "multi-user.target" ];
+      requires = [ "nzb-oidc-register.service" ];
+      wants = [
+        "network-online.target"
+        "tsidp.service"
+        upstreamUnit
+      ];
+      after = [
+        "network-online.target"
+        "nzb-oidc-register.service"
+        "tsidp.service"
+        upstreamUnit
+      ];
+      serviceConfig = {
+        Type = "simple";
+        DynamicUser = true;
+        EnvironmentFile = "${cfg.oidc.stateDir}/${name}.env";
+        ExecStart = lib.concatStringsSep " " [
+          (lib.getExe pkgs.oauth2-proxy)
+          "--provider=oidc"
+          "--oidc-issuer-url=${lib.escapeShellArg cfg.oidc.issuer}"
+          "--scope=${lib.escapeShellArg "openid profile email"}"
+          "--http-address=127.0.0.1:${toString proxyPort}"
+          "--upstream=http://127.0.0.1:${toString upstreamPort}"
+          "--redirect-url=${lib.escapeShellArg "${url}/oauth2/callback"}"
+          "--cookie-name=_oauth2_proxy_${name}"
+          "--cookie-secure=true"
+          "--cookie-samesite=lax"
+          "--reverse-proxy=true"
+          "--trusted-proxy-ip=127.0.0.1/32"
+          "--skip-provider-button=true"
+          "--insecure-oidc-allow-unverified-email=true"
+          "--email-domain=*"
+          "--oidc-groups-claim=groups"
+          "--allowed-group=${lib.escapeShellArg cfg.oidc.allowedGroup}"
+          "--code-challenge-method=S256"
+          "--pass-basic-auth=false"
+          "--pass-authorization-header=false"
+          "--set-xauthrequest=false"
+        ];
+        Restart = "on-failure";
+        RestartSec = "5s";
+        NoNewPrivileges = true;
+        PrivateTmp = true;
+        ProtectHome = true;
+        ProtectSystem = "strict";
+        CapabilityBoundingSet = "";
+        LockPersonality = true;
+      };
+    };
   tailnetApps = [
     {
       name = "bindery";
@@ -28,17 +88,23 @@ let
     }
     {
       name = "nzbget";
-      port = cfg.nzbget.port;
+      port = cfg.nzbget.proxyPort;
       redirectPort = cfg.nzbget.redirectPort;
       url = cfg.nzbget.url;
-      after = [ "nzbget.service" ];
+      after = [
+        "nzbget.service"
+        "nzb-oauth2-proxy-nzbget.service"
+      ];
     }
     {
       name = "prowlarr";
-      port = cfg.prowlarr.port;
+      port = cfg.prowlarr.proxyPort;
       redirectPort = cfg.prowlarr.redirectPort;
       url = cfg.prowlarr.url;
-      after = [ "prowlarr.service" ];
+      after = [
+        "prowlarr.service"
+        "nzb-oauth2-proxy-prowlarr.service"
+      ];
     }
   ];
 in
@@ -52,6 +118,24 @@ in
       type = lib.types.str;
       default = "/srv/books/.nzb-downloads";
       description = "Host directory for NZBGet staging inside /srv/books to permit atomic moves and hardlinks.";
+    };
+
+    oidc = {
+      issuer = lib.mkOption {
+        type = lib.types.str;
+        default = "https://idp.tailf3d82.ts.net";
+        description = "Tailscale IdP (tsidp) issuer base URL.";
+      };
+      allowedGroup = lib.mkOption {
+        type = lib.types.str;
+        default = "home-monitoring-admin";
+        description = "Required tsidp groups claim value for NZB stack SSO access.";
+      };
+      stateDir = lib.mkOption {
+        type = lib.types.str;
+        default = "/var/lib/nzb-oidc";
+        description = "Root-owned state directory holding registered OIDC client env files.";
+      };
     };
 
     bindery = {
@@ -88,6 +172,11 @@ in
         default = 6790;
         description = "Loopback port for NZBGet HTTP-to-HTTPS shortcut redirects.";
       };
+      proxyPort = lib.mkOption {
+        type = lib.types.port;
+        default = 6791;
+        description = "Loopback port for NZBGet oauth2-proxy fronted by svc:nzbget.";
+      };
       url = lib.mkOption {
         type = lib.types.str;
         default = "https://nzbget.tailf3d82.ts.net";
@@ -105,6 +194,11 @@ in
         type = lib.types.port;
         default = 9697;
         description = "Loopback port for Prowlarr HTTP-to-HTTPS shortcut redirects.";
+      };
+      proxyPort = lib.mkOption {
+        type = lib.types.port;
+        default = 9698;
+        description = "Loopback port for Prowlarr oauth2-proxy fronted by svc:prowlarr.";
       };
       url = lib.mkOption {
         type = lib.types.str;
@@ -124,6 +218,7 @@ in
 
     systemd.tmpfiles.rules = [
       "d /var/lib/bindery 0750 bookorbit bookorbit -"
+      "d ${cfg.oidc.stateDir} 0750 root bookorbit -"
       "d ${cfg.downloadsDir} 2770 bookorbit bookorbit -"
       "d ${cfg.downloadsDir}/complete 2770 bookorbit bookorbit -"
       "d ${cfg.downloadsDir}/incomplete 2770 bookorbit bookorbit -"
@@ -138,6 +233,8 @@ in
       settings = {
         ControlIP = "127.0.0.1";
         ControlPort = cfg.nzbget.port;
+        ControlUsername = "";
+        ControlPassword = "";
         MainDir = cfg.downloadsDir;
         DestDir = "${cfg.downloadsDir}/complete";
         InterDir = "${cfg.downloadsDir}/incomplete";
@@ -152,11 +249,91 @@ in
       };
     };
 
-    systemd.services.nzbget.serviceConfig = {
-      NoNewPrivileges = true;
-      ProtectHome = true;
-      PrivateTmp = true;
-    };
+    systemd.services =
+      {
+        nzbget.serviceConfig = {
+          NoNewPrivileges = true;
+          ProtectHome = true;
+          PrivateTmp = true;
+        };
+
+        nzb-oidc-register = {
+          description = "Register NZB stack OIDC clients with tsidp if absent";
+          wantedBy = [
+            "podman-bindery.service"
+            "nzb-oauth2-proxy-nzbget.service"
+            "nzb-oauth2-proxy-prowlarr.service"
+          ];
+          before = [
+            "podman-bindery.service"
+            "nzb-oauth2-proxy-nzbget.service"
+            "nzb-oauth2-proxy-prowlarr.service"
+          ];
+          wants = [
+            "network-online.target"
+            "tsidp.service"
+          ];
+          after = [
+            "network-online.target"
+            "tsidp.service"
+          ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            User = "root";
+            Group = "root";
+            UMask = "0077";
+            ExecStart = lib.concatStringsSep " " [
+              "${pkgs.python3}/bin/python3"
+              "${./register-oidc.py}"
+              "--issuer"
+              (lib.escapeShellArg cfg.oidc.issuer)
+              "--state-dir"
+              (lib.escapeShellArg cfg.oidc.stateDir)
+              "--bindery-url"
+              (lib.escapeShellArg cfg.bindery.url)
+              "--nzbget-url"
+              (lib.escapeShellArg cfg.nzbget.url)
+              "--prowlarr-url"
+              (lib.escapeShellArg cfg.prowlarr.url)
+              "--bookorbit-group"
+              "bookorbit"
+            ];
+          };
+        };
+
+        podman-bindery = {
+          requires = [ "nzb-oidc-register.service" ];
+          after = [
+            "nzb-oidc-register.service"
+            "tsidp.service"
+          ];
+          preStart = lib.mkBefore ''
+            ${pkgs.util-linux}/bin/setpriv --reuid=2000 --regid=2000 --clear-groups \
+              ${pkgs.python3}/bin/python3 ${./seed-bindery-oidc.py} \
+              --db /var/lib/bindery/bindery.db \
+              --client-id-file ${lib.escapeShellArg "${cfg.oidc.stateDir}/bindery-client-id"} \
+              --issuer ${lib.escapeShellArg cfg.oidc.issuer} \
+              --allowed-group ${lib.escapeShellArg cfg.oidc.allowedGroup}
+          '';
+        };
+      }
+      // builtins.listToAttrs [
+        (mkOauth2ProxyService {
+          name = "nzbget";
+          proxyPort = cfg.nzbget.proxyPort;
+          upstreamPort = cfg.nzbget.port;
+          url = cfg.nzbget.url;
+          upstreamUnit = "nzbget.service";
+        })
+        (mkOauth2ProxyService {
+          name = "prowlarr";
+          proxyPort = cfg.prowlarr.proxyPort;
+          upstreamPort = cfg.prowlarr.port;
+          url = cfg.prowlarr.url;
+          upstreamUnit = "prowlarr.service";
+        })
+      ];
 
     services.prowlarr = {
       enable = true;
@@ -165,6 +342,10 @@ in
         server = {
           bindaddress = "127.0.0.1";
           port = cfg.prowlarr.port;
+        };
+        auth = {
+          method = "External";
+          required = "DisabledForLocalAddresses";
         };
         update = {
           mechanism = "external";
@@ -179,6 +360,7 @@ in
       containers.bindery = {
         image = cfg.bindery.image;
         user = "2000:2000";
+        environmentFiles = [ "${cfg.oidc.stateDir}/bindery.env" ];
         environment = {
           BINDERY_PORT = toString cfg.bindery.port;
           BINDERY_DB_PATH = "/config/bindery.db";
@@ -189,6 +371,14 @@ in
           BINDERY_DOWNLOAD_PATH_REMAP = "${cfg.downloadsDir}/complete:/books/.nzb-downloads/complete";
           BINDERY_TRUSTED_PROXY = "127.0.0.1/32,::1/128";
           BINDERY_OIDC_REDIRECT_BASE_URL = cfg.bindery.url;
+          BINDERY_LOCAL_AUTH_ENABLED = "false";
+          BINDERY_OIDC_AUTO_PROVISION = "true";
+          BINDERY_OIDC_DEFAULT_ROLE = "admin";
+          BINDERY_OIDC_ADMIN_GROUP = cfg.oidc.allowedGroup;
+          BINDERY_OIDC_GROUP_CLAIM = "groups";
+          BINDERY_OIDC_TAILSCALE_ISSUER = cfg.oidc.issuer;
+          BINDERY_ALLOW_LAN_OIDC = "true";
+          BINDERY_COOKIE_SECURE = "always";
           BINDERY_PUID = "2000";
           BINDERY_PGID = "2000";
           BINDERY_LOG_LEVEL = "info";
