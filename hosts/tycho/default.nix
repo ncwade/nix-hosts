@@ -14,9 +14,21 @@
     ./monitoring.nix
     ./llm.nix
     ./gaming.nix
+    ./nzb.nix
     ./contingencies.nix
     ./tailnet-services.nix
   ];
+
+  nixpkgs.config.allowUnfreePredicate =
+    pkg:
+    builtins.elem (lib.getName pkg) [
+      "steam"
+      "steam-unwrapped"
+      "steam-original"
+      "steam-run"
+      "steamcmd"
+      "unrar"
+    ];
 
   networking.hostName = "tycho";
   networking.useDHCP = lib.mkDefault true;

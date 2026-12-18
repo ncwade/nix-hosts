@@ -60,6 +60,7 @@ class BackupTest(unittest.TestCase):
             self.assertNotIn('systemctl stop tailnet-services', events)
             self.assertEqual((root/'var/lib/bookorbit-backup/last-success').exists(),not bool(fail))
             if not fail:
+                self.assertIn('--exclude=/.nzb-downloads/', events)
                 self.assertLess(events.index('flock 9'), events.index('rsync '))
                 self.assertLess(events.index('libation/'), events.index('flock -u 9'))
                 self.assertLess(events.index('bookorbit-kindle/'), events.index('flock -u 9'))

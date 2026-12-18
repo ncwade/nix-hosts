@@ -131,6 +131,38 @@ assert !bootstrap.programs.steam.remotePlay.openFirewall;
 assert !bootstrap.programs.steam.dedicatedServer.openFirewall;
 assert !bootstrap.programs.steam.localNetworkGameTransfers.openFirewall;
 assert bootstrap.hardware.graphics.enable32Bit;
+assert bootstrap.personal.nzb.enable;
+assert bootstrap.services.nzbget.enable;
+assert bootstrap.services.nzbget.user == "nzbget";
+assert bootstrap.services.nzbget.group == "bookorbit";
+assert bootstrap.services.nzbget.settings.ControlIP == "127.0.0.1";
+assert bootstrap.services.nzbget.settings.ControlPort == 6789;
+assert bootstrap.services.nzbget.settings.MainDir == "/srv/books/.nzb-downloads";
+assert bootstrap.services.nzbget.settings.DestDir == "/srv/books/.nzb-downloads/complete";
+assert bootstrap.services.nzbget.settings.UMask == "0002";
+assert !(bootstrap.services.nzbget.settings ? ControlPassword);
+assert bootstrap.services.prowlarr.enable;
+assert !bootstrap.services.prowlarr.openFirewall;
+assert bootstrap.services.prowlarr.settings.server.bindaddress == "127.0.0.1";
+assert bootstrap.services.prowlarr.settings.server.port == 9696;
+assert bootstrap.virtualisation.oci-containers.containers.bindery.user == "2000:2000";
+assert bootstrap.virtualisation.oci-containers.containers.bindery.ports == [];
+assert host.pkgs.lib.hasInfix "@sha256:" bootstrap.virtualisation.oci-containers.containers.bindery.image;
+assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_PORT == "8787";
+assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_LIBRARY_DIR == "/books/ebooks";
+assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_AUDIOBOOK_DIR == "/books/audiobooks";
+assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_DOWNLOAD_DIR == "/books/.nzb-downloads/complete";
+assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_DOWNLOAD_PATH_REMAP == "/srv/books/.nzb-downloads/complete:/books/.nzb-downloads/complete";
+assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_TRUSTED_PROXY == "127.0.0.1/32,::1/128";
+assert bootstrap.virtualisation.oci-containers.containers.bindery.environment.BINDERY_OIDC_REDIRECT_BASE_URL == "https://bindery.tailf3d82.ts.net";
+assert builtins.all (v: builtins.elem v bootstrap.virtualisation.oci-containers.containers.bindery.volumes) [
+  "/var/lib/bindery:/config"
+  "/srv/books:/books"
+];
+assert builtins.all (o: builtins.elem o bootstrap.virtualisation.oci-containers.containers.bindery.extraOptions) [
+  "--read-only"
+  "--cap-drop=ALL"
+];
 assert !bootstrap.services.openssh.settings.PasswordAuthentication;
 assert !bootstrap.services.openssh.settings.KbdInteractiveAuthentication;
 assert bootstrap.services.openssh.settings.PermitRootLogin == "no";

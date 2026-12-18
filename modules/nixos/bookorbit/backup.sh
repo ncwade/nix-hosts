@@ -9,7 +9,7 @@ mkdir -p "$stage" /run/bookorbit-backup
 mkdir -p "$stage/books" "$stage/app" "$stage/tsidp" "$stage/secrets" "$stage/config"
 precopy() {
   local status=0
-  rsync -a --delete --exclude='/.libation-in-progress/' "$1" "$2" || status=$?
+  rsync -a --delete --exclude='/.libation-in-progress/' --exclude='/.nzb-downloads/' "$1" "$2" || status=$?
   # Files may disappear during the live pre-copy. The stopped final pass is strict.
   [ "$status" -eq 0 ] || [ "$status" -eq 24 ]
 }
@@ -24,7 +24,7 @@ for service in podman-bookorbit tsidp bookorbit-tailnet-serve bookorbit-tailnet;
 done
 # The shared lock excludes Libation while the application is stopped.
 # A logical dump includes database roles and all BookOrbit extensions.
-rsync -a --delete --exclude='/.libation-in-progress/' /srv/books/ "$stage/books/"
+rsync -a --delete --exclude='/.libation-in-progress/' --exclude='/.nzb-downloads/' /srv/books/ "$stage/books/"
 rsync -a --delete /var/lib/bookorbit/app/ "$stage/app/"
 podman exec bookorbit-db pg_dumpall -U bookorbit -p 5433 > "$stage/postgres.sql.tmp"
 test -s "$stage/postgres.sql.tmp"

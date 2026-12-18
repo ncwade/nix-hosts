@@ -243,6 +243,13 @@ as Tailscale Service `svc:llm` (`https://llm.tailf3d82.ts.net`) for Aperture.
 See [the LLM deployment guide](llm.md) for GTT memory sizing, model downloads,
 and Aperture setup.
 
+## NZB book acquisition (Bindery, NZBGet, Prowlarr)
+
+`hosts/tycho/nzb.nix` runs Bindery (`svc:bindery`), NZBGet (`svc:nzbget`), and
+Prowlarr (`svc:prowlarr`) on loopback ports published through `tycho-services`,
+sharing `/srv/books` with BookOrbit. See [the NZB stack guide](nzb.md) for
+permissions, Tailscale Services setup, and post-deploy wiring.
+
 ## Rex remote terminals
 
 `hosts/tycho/rex.nix` enables the official Rex NixOS login server, pinned to

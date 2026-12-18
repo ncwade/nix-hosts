@@ -9,10 +9,14 @@ The steps below cover enrollment on a replacement host and rollback.
 
 | Address | Local destination | Service |
 | --- | --- | --- |
+| `bindery.tailf3d82.ts.net` | `127.0.0.1:8787` | `svc:bindery` |
 | `bookorbit.tailf3d82.ts.net` | `127.0.0.1:3000` | `svc:bookorbit` |
+| `contingencies.tailf3d82.ts.net` | `127.0.0.1:3004` | `svc:contingencies` |
 | `home-assistant.tailf3d82.ts.net` | `127.0.0.1:8123` | `svc:home-assistant` |
 | `grafana.tailf3d82.ts.net` | `127.0.0.1:3002` | `svc:grafana` |
 | `llm.tailf3d82.ts.net` | `127.0.0.1:8080` | `svc:llm` |
+| `nzbget.tailf3d82.ts.net` | `127.0.0.1:6789` | `svc:nzbget` |
+| `prowlarr.tailf3d82.ts.net` | `127.0.0.1:9696` | `svc:prowlarr` |
 
 Each Service exposes HTTPS 443 and HTTP 80; the existing loopback nginx listeners
 redirect HTTP to the full HTTPS name and preserve paths and queries. Application

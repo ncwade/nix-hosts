@@ -124,7 +124,7 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    nixpkgs.config.allowUnfreePredicate =
+    nixpkgs.config.allowUnfreePredicate = lib.mkDefault (
       pkg:
       builtins.elem (lib.getName pkg) [
         "steam"
@@ -132,7 +132,8 @@ in
         "steam-original"
         "steam-run"
         "steamcmd"
-      ];
+      ]
+    );
 
     hardware.graphics = {
       enable = true;
