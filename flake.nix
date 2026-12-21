@@ -136,7 +136,12 @@
       };
 
       darwinConfigurations = {
-        luna = mkDarwinHost "luna" personalDarwinConfig;
+        luna = mkDarwinHost "luna" (
+          personalDarwinConfig
+          // {
+            extraModules = personalDarwinConfig.extraModules ++ [ ./hosts/luna ];
+          }
+        );
         sungrave = mkDarwinHost "sungrave" (
           personalDarwinConfig
           // {
