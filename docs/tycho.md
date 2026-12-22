@@ -250,6 +250,15 @@ Prowlarr (`svc:prowlarr`) on loopback ports published through `tycho-services`,
 sharing `/srv/books` with BookOrbit. See [the NZB stack guide](nzb.md) for
 permissions, Tailscale Services setup, and post-deploy wiring.
 
+## Bambu Lab printer control (bambu-lan)
+
+`hosts/tycho/bambu-lan.nix` runs `canndurmaz/bambu-lan` on `127.0.0.1:8088`
+published through `tycho-services` as `svc:bambu-lan`
+(`https://bambu-lan.tailf3d82.ts.net`), gated by Tailscale ACLs (plus an
+optional bearer token in `/var/lib/bambu-lan/config.toml`). See
+[the bambu-lan guide](bambu-lan.md) for printer prerequisites, runtime setup,
+and Tailscale Services approval.
+
 ## Rex remote terminals
 
 `hosts/tycho/rex.nix` enables the official Rex NixOS login server, pinned to

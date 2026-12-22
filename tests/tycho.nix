@@ -179,6 +179,19 @@ assert builtins.all (o: builtins.elem o bootstrap.virtualisation.oci-containers.
   "--read-only"
   "--cap-drop=ALL"
 ];
+assert bootstrap.personal.bambuLan.enable;
+assert bootstrap.personal.bambuLan.serviceName == "bambu-lan";
+assert bootstrap.personal.bambuLan.port == 8088;
+assert bootstrap.personal.bambuLan.redirectPort == 8089;
+assert bootstrap.users.users.bambu-lan.isSystemUser;
+assert bootstrap.users.users.bambu-lan.group == "bambu-lan";
+assert bootstrap.systemd.services ? bambu-lan;
+assert bootstrap.systemd.services.bambu-lan.serviceConfig.User == "bambu-lan";
+assert bootstrap.systemd.services.bambu-lan.serviceConfig.Group == "bambu-lan";
+assert bootstrap.systemd.services.bambu-lan.environment.BAMBU_LAN_CONFIG_DIR == "/var/lib/bambu-lan";
+assert bootstrap.systemd.services.bambu-lan.environment.BAMBU_LAN_DATA_DIR == "/var/lib/bambu-lan/data";
+assert bootstrap.systemd.services.bambu-lan.unitConfig.ConditionPathExists == [ "/var/lib/bambu-lan/config.toml" ];
+assert host.pkgs.lib.hasInfix "--bind 127.0.0.1 --port 8088" bootstrap.systemd.services.bambu-lan.serviceConfig.ExecStart;
 assert !bootstrap.services.openssh.settings.PasswordAuthentication;
 assert !bootstrap.services.openssh.settings.KbdInteractiveAuthentication;
 assert bootstrap.services.openssh.settings.PermitRootLogin == "no";

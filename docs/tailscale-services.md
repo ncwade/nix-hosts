@@ -9,6 +9,7 @@ The steps below cover enrollment on a replacement host and rollback.
 
 | Address | Local destination | Service |
 | --- | --- | --- |
+| `bambu-lan.tailf3d82.ts.net` | `127.0.0.1:8088` | `svc:bambu-lan` |
 | `bindery.tailf3d82.ts.net` | `127.0.0.1:8787` | `svc:bindery` |
 | `bookorbit.tailf3d82.ts.net` | `127.0.0.1:3000` | `svc:bookorbit` |
 | `contingencies.tailf3d82.ts.net` | `127.0.0.1:3004` | `svc:contingencies` |

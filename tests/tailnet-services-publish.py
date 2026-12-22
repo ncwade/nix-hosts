@@ -48,10 +48,11 @@ class PublisherTest(unittest.TestCase):
         self.assertEqual(code, 0)
         endpoints = [args[1:] for args in events if args[1] == 'serve']
         expected = []
-        for app, port, redirect in [('bindery', 8787, 8788), ('bookorbit', 3000, 3001),
-                                    ('contingencies', 3004, 3005), ('grafana', 3002, 3003),
-                                    ('home-assistant', 8123, 8124), ('llm', 8080, 8081),
-                                    ('nzbget', 6791, 6790), ('prowlarr', 9698, 9697)]:
+        for app, port, redirect in [('bambu-lan', 8088, 8089), ('bindery', 8787, 8788),
+                                    ('bookorbit', 3000, 3001), ('contingencies', 3004, 3005),
+                                    ('grafana', 3002, 3003), ('home-assistant', 8123, 8124),
+                                    ('llm', 8080, 8081), ('nzbget', 6791, 6790),
+                                    ('prowlarr', 9698, 9697)]:
             expected += [['serve', f'--service=svc:{app}', '--https=443', f'http://127.0.0.1:{port}'],
                          ['serve', f'--service=svc:{app}', '--http=80', f'http://127.0.0.1:{redirect}']]
         self.assertEqual(endpoints, expected)

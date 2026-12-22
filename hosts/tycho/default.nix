@@ -16,6 +16,7 @@
     ./gaming.nix
     ./nzb.nix
     ./contingencies.nix
+    ./bambu-lan.nix
     ./tailnet-services.nix
   ];
 
