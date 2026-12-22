@@ -30,6 +30,7 @@ assert !bootstrap.services.tsidp.settings.enableSts;
 assert bootstrap.virtualisation.oci-containers.containers.bookorbit.environment.HOST == "127.0.0.1";
 assert bootstrap.virtualisation.oci-containers.containers.bookorbit.environment.OIDC_ALLOW_LOCAL_ISSUERS == "true";
 assert bootstrap.virtualisation.oci-containers.containers.bookorbit.ports == [];
+assert builtins.elem "--dns=100.100.100.100" bootstrap.virtualisation.oci-containers.containers.bookorbit.extraOptions;
 assert bootstrap.virtualisation.oci-containers.containers.bookorbit-db.ports == [];
 assert bootstrap.systemd.timers.bookorbit-backup.timerConfig.OnCalendar == "*-*-* 02:00:00 America/Chicago";
 assert builtins.elem "bookorbit-secrets.service" bootstrap.systemd.services.podman-bookorbit.requires;
@@ -176,6 +177,7 @@ assert builtins.all (v: builtins.elem v bootstrap.virtualisation.oci-containers.
   "/srv/books:/books"
 ];
 assert builtins.all (o: builtins.elem o bootstrap.virtualisation.oci-containers.containers.bindery.extraOptions) [
+  "--dns=100.100.100.100"
   "--read-only"
   "--cap-drop=ALL"
 ];

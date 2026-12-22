@@ -392,6 +392,9 @@ in
         ];
         extraOptions = [
           "--network=host"
+          # Pin Tailscale MagicDNS so Podman does not snapshot a pre-MagicDNS
+          # /etc/resolv.conf if tailscaled is restarting during activation/boot.
+          "--dns=100.100.100.100"
           "--read-only"
           "--tmpfs=/tmp:rw,nosuid,nodev"
           "--cap-drop=ALL"

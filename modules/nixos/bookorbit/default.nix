@@ -123,7 +123,11 @@ in {
           "/var/lib/bookorbit/secrets:/run/secrets:ro"
         ];
         extraOptions = [
-          "--network=host" "--read-only" "--tmpfs=/tmp:rw,nosuid,nodev"
+          "--network=host"
+          # Pin Tailscale MagicDNS so Podman does not snapshot a pre-MagicDNS
+          # /etc/resolv.conf if tailscaled is restarting during activation/boot.
+          "--dns=100.100.100.100"
+          "--read-only" "--tmpfs=/tmp:rw,nosuid,nodev"
           "--cap-drop=ALL" "--security-opt=no-new-privileges"
         ];
       };

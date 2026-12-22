@@ -39,7 +39,7 @@ try:
         args = ['run', '-d', '--platform', 'linux/amd64', '--name', testname]
         if name == 'bookorbit': args += ['--network', 'container:' + prefix + '-bookorbit-db']
         for option in spec['extraOptions']:
-            if option != '--network=host': args += [option]
+            if option != '--network=host' and not option.startswith('--dns='): args += [option]
         if spec['user']: args += ['--user', spec['user']]
         for key, value in spec['environment'].items(): args += ['-e', key + '=' + value]
         for mount in spec['volumes']:
