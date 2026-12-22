@@ -17,6 +17,15 @@ python3Packages.buildPythonApplication {
     hash = "sha256-dwDiHhC69/GPXEDRkntxUejRwhDw+Y2G9Wu0I7mZnpo=";
   };
 
+  postPatch = ''
+    # FFmpeg 9+ enables TLS peer verification by default (-tls_verify true),
+    # which rejects Bambu Lab printers' self-signed device certificates.
+    substituteInPlace bambu_lan/camera.py \
+      --replace-fail \
+        'return FfmpegSource(["-rtsp_transport", "tcp", "-timeout", "10000000", "-i", url], fps, "RTSP stream")' \
+        'return FfmpegSource(["-rtsp_transport", "tcp", "-tls_verify", "0", "-timeout", "10000000", "-i", url], fps, "RTSP stream")'
+  '';
+
   build-system = [ python3Packages.setuptools ];
 
   dependencies =
