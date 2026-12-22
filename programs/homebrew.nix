@@ -25,6 +25,7 @@
       # Keep the signed upstream binary for desktop-app integration.
       "1password-cli"
       "antigravity"
+      "antigravity-cli"
       "beyond-compare"
       "chainguard-dev/tap/chainctl"
       "chatgpt"

@@ -95,7 +95,7 @@ assert builtins.any (c: (c.name or c) == "signal") sc.homebrew.casks;
 assert sc.launchd.user.agents ? antigravity-remote-control;
 assert !(lc.launchd.user.agents ? antigravity-remote-control);
 assert builtins.elem "antigravity-cli" scCaskNames;
-assert !(builtins.elem "antigravity-cli" lcCaskNames);
+assert builtins.elem "antigravity-cli" lcCaskNames;
 assert agAgentCfg.Label == "com.google.antigravity-cli-daemon";
 assert agAgentCfg.RunAtLoad == true;
 assert agAgentCfg.KeepAlive == true;
