@@ -136,6 +136,12 @@ assert lib.hasInfix "/etc/profiles/per-user/ncwade/bin" agAgentCfg.EnvironmentVa
 assert lib.hasInfix "remote-control serve" agAgent.script;
 assert lib.hasInfix "cliRemoteControlHostname" agAgent.script;
 assert lib.hasInfix "sungrave" agAgent.script;
+assert builtins.elem "/run/current-system/sw/bin/fish" sc.environment.shells;
+assert builtins.elem "/run/current-system/sw/bin/fish" lc.environment.shells;
+assert lib.hasInfix "/run/current-system/sw/bin/fish" sc.environment.etc."shells".text;
+assert lib.hasInfix "/run/current-system/sw/bin/fish" lc.environment.etc."shells".text;
+assert lib.hasInfix "UserShell" sc.system.activationScripts.postActivation.text;
+assert lib.hasInfix "UserShell" lc.system.activationScripts.postActivation.text;
 {
   sungrave = sc.system.build.toplevel.drvPath;
   luna = lc.system.build.toplevel.drvPath;

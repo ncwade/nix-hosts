@@ -51,6 +51,21 @@
 
   programs.zsh.enable = true;
   programs.fish.enable = true;
+  environment.shells = [ pkgs.fish ];
+  # Allow nix-darwin to adopt /etc/shells cleanly on Macs where
+  # /run/current-system/sw/bin/fish was previously appended manually.
+  environment.etc."shells".knownSha256Hashes = [
+    "86104fd10646092ca284494c40d14b53430cff5ebcb088f7603d8aa8ac753102"
+  ];
+  system.activationScripts.postActivation.text = ''
+    fish_shell="/run/current-system/sw/bin/fish"
+    if { [ -x "$fish_shell" ] || [ -x "$systemConfig/sw/bin/fish" ]; } && /usr/bin/grep -Fxq "$fish_shell" /etc/shells; then
+      current_shell="$(/usr/bin/dscl . -read ${lib.escapeShellArg "/Users/${username}"} UserShell 2>/dev/null | /usr/bin/awk '{print $2}')"
+      if [ "$current_shell" != "$fish_shell" ]; then
+        /usr/bin/dscl . -create ${lib.escapeShellArg "/Users/${username}"} UserShell "$fish_shell"
+      fi
+    fi
+  '';
   environment.systemPackages = [
     pkgs.fastfetch
     pkgs.neovim
