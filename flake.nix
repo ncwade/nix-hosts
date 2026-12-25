@@ -91,7 +91,9 @@
         };
       personalDarwinConfig = {
         extraModules = [
+          ./modules/darwin/safari-browse
           {
+            personal.safariBrowse.enable = true;
             homebrew.casks = [
               "discord"
               "steam"
