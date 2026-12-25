@@ -7,12 +7,13 @@
 
 let
   antigravityKeyPath = "${config.home.homeDirectory}/.ssh/antigravity/signing_ed25519";
+  fallbackSignProgram = config.programs.git.settings.gpg.ssh.program;
   gitSshSignAntigravity = pkgs.writeShellApplication {
     name = "git-ssh-sign-antigravity";
     runtimeInputs = [ ];
     text = ''
       signing_key="${antigravityKeyPath}"
-      onepassword_sign="/Applications/1Password.app/Contents/MacOS/op-ssh-sign"
+      fallback_sign=${lib.escapeShellArg fallbackSignProgram}
 
       is_sign=0
       prev=""
@@ -56,7 +57,7 @@ let
         exec /usr/bin/ssh-keygen "''${args[@]}"
       fi
 
-      exec "$onepassword_sign" "$@"
+      exec "$fallback_sign" "$@"
     '';
   };
   rexSkillMd = pkgs.runCommand "rex-skill.md" { } ''

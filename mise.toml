@@ -1,3 +1,46 @@
+[tasks."build:darwin"]
+description = "Build a Darwin host configuration (defaults to the current Mac)"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+if [ "$(uname -s)" != "Darwin" ]; then
+  printf '%s\n' "build:darwin must be run on macOS." >&2
+  exit 1
+fi
+if [ "$#" -gt 0 ] && [[ "$1" != -* ]]; then
+  host=$1
+  shift
+else
+  host=$(scutil --get LocalHostName | tr '[:upper:]' '[:lower:]')
+fi
+exec nix build ".#darwinConfigurations.${host}.system" "$@"
+'''
+
+[tasks."switch:darwin"]
+description = "Build as your user and activate a Darwin host (defaults to the current Mac)"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+if [ "$(uname -s)" != "Darwin" ]; then
+  printf '%s\n' "switch:darwin must be run on macOS." >&2
+  exit 1
+fi
+if [ "$#" -gt 0 ] && [[ "$1" != -* ]]; then
+  host=$1
+  shift
+else
+  host=$(scutil --get LocalHostName | tr '[:upper:]' '[:lower:]')
+fi
+if command -v darwin-rebuild >/dev/null 2>&1; then
+  exec darwin-rebuild switch --sudo --flake ".#${host}" "$@"
+fi
+system=$(nix build --no-link --print-out-paths ".#darwinConfigurations.${host}.system" "$@")
+sudo -H -- /usr/bin/env PATH="/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin:$PATH" \
+  NIX_REMOTE=daemon nix-env -p /nix/var/nix/profiles/system --set "$system"
+exec sudo -H -- /usr/bin/env PATH="/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin:$PATH" \
+  NIX_REMOTE=daemon "$system/activate"
+'''
+
 [tasks."build:nas1"]
 description = "Build the NAS1 system and export offline recovery artifacts"
 run = "mise run _linux-build nas1"

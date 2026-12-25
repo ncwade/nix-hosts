@@ -93,6 +93,7 @@
       personalDarwinConfig = {
         extraModules = [
           ./modules/darwin/safari-browse
+          ./programs/1password-cli.nix
           {
             personal.safariBrowse.enable = true;
             homebrew.casks = [

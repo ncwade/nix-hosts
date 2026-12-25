@@ -59,13 +59,17 @@ preservation checks, operation, and recovery.
 
 ## Use
 
-Personal macOS hosts (`luna` and `sungrave`) share the base configuration, while `sungrave` (`hosts/sungrave`) additionally hosts filtered Apple Mail (read-only + draft saving) and Contacts (read/create/update, no delete) via `apple-pim` and Signal via `signal-mcp` ([Signal MCP guide](docs/signal-mcp.md)) over Tailscale Services, and runs the persistent Antigravity CLI Remote Control daemon (`com.google.antigravity-cli-daemon`); substitute `.#sungrave` when building or switching on Sungrave:
+Personal macOS hosts (`luna` and `sungrave`) share the base configuration, while `sungrave` (`hosts/sungrave`) additionally hosts filtered Apple Mail (read-only + draft saving) and Contacts (read/create/update, no delete) via `apple-pim` and Signal via `signal-mcp` ([Signal MCP guide](docs/signal-mcp.md)) over Tailscale Services, and runs the persistent Antigravity CLI Remote Control daemon (`com.google.antigravity-cli-daemon`).
+
+Build and activate Darwin hosts as your normal user so private SSH flake inputs use your user SSH agent and Nix cache, elevating with `sudo` only for profile activation. Both `mise` tasks default to the current Mac's `LocalHostName` and accept an explicit host name (`luna`, `sungrave`, or an employer host):
 
 ```console
 nix flake check --no-build --all-systems
-nix build '.#darwinConfigurations.luna.system'
-sudo darwin-rebuild switch --flake .#luna
+mise run build:darwin          # or: mise run build:darwin sungrave
+mise run switch:darwin         # or: darwin-rebuild switch --sudo --flake .#sungrave
 ```
+
+On `luna` and `sungrave`, [programs/1password-cli.nix](programs/1password-cli.nix) sets `OP_BIOMETRIC_UNLOCK_ENABLED=false` so the 1Password CLI (`op`) signs in standalone without needing the 1Password desktop app signed in. On a new host, add your account once via `op account add`, then sign into a shell session with `op_signin` (available in Fish, Zsh, and Bash). On `sungrave`, Git signing and SSH use macOS's `ssh-agent` (`/usr/bin/ssh-keygen` and `IdentityAgent=SSH_AUTH_SOCK`) rather than the 1Password desktop app; load your SSH key into `ssh-agent` on demand with `op_ssh_add` (default 8h lifetime, streamed straight from `op read` without touching disk).
 
 Employer host names come from the private employer flake. The `homeConfigurations.mvm` output assembles the VM user profile; `scripts/mvm-home-manager.sh` targets this checkout at `~/src/github.com/ncwade/nix-hosts`.
 
