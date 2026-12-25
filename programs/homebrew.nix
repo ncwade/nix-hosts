@@ -34,8 +34,6 @@
       "beyond-compare"
       "chainguard-dev/tap/chainctl"
       "chatgpt"
-      # The current nixpkgs source hash is stale, so this derivation cannot build.
-      "font-jetbrains-mono"
       "ghostty"
       "google-gemini"
       "grok-bot"

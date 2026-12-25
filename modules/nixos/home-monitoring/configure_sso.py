@@ -34,7 +34,7 @@ if staging.exists():
 staging.mkdir(parents=True)
 with zipfile.ZipFile(sys.argv[1]) as archive:
     archive.extractall(staging)
-assert json.loads((staging / 'manifest.json').read_text())['version'] == '1.2.1'
+assert json.loads((staging / 'manifest.json').read_text())['version'] == '1.4.0'
 if component.exists():
     shutil.rmtree(component)
 staging.rename(component)

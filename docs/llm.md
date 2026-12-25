@@ -1,7 +1,7 @@
 # Self-hosted Inkling 2 Mini on Tycho (Aperture + Tailscale Services)
 
 Tycho self-hosts Thinking Machines Lab's **Inkling 2 Mini** (`inkling-2-mini`)
-using `llama.cpp` `b12818` with the ROCm/HIP (`gfx1151`) backend and publishes its
+using upstream `llama.cpp` (`1.2.0+`) with the ROCm/HIP (`gfx1151`) backend and publishes its
 OpenAI-compatible endpoint over the tailnet as `svc:llm`
 (`https://llm.tailf3d82.ts.net`) for **Tailscale Aperture**.
 
@@ -20,7 +20,7 @@ OpenAI-compatible endpoint over the tailnet as `svc:llm`
   - `mmproj-F16.gguf` (~639 MB, multimodal vision projector)
   - `Inkling-2-Mini-DFlash2-Draft-Q8_0.gguf` (~538 MB, DFlash2 block-diffusion speculative draft)
 - **Inference server (`modules/nixos/llm/default.nix`):**
-  - `llama-server` built from `llama.cpp` `b12818` with ROCm/HIP support (`gfx1151`, `ROCBLAS_USE_HIPBLASLT=1`)
+  - `llama-server` built from upstream `pkgs.llama-cpp` (`1.2.0+`) with ROCm/HIP support (`gfx1151`, `ROCBLAS_USE_HIPBLASLT=1`)
   - Bound to loopback only (`127.0.0.1:8080`). When `personal.llm.extraModels` is configured, runs `llama-server` in router mode (`--models-preset /etc/llama-cpp/models-preset.ini --models-max 1 --models-autoload`) exposing `inkling-2-mini` (`ctx-size = 262144`, `load-on-startup = true`) alongside extra presets such as `inkling-2-mini-wargaming` (`Inkling-2-Mini-Phase2-V3-A2-SFT-Q4_K_M-UD.gguf`, `ctx-size = 65536`, `load-on-startup = false`).
   - Shared backend defaults in `[*]`: `--parallel 3`, `--kv-unified`, `--cache-type-k q8_0`, `--cache-type-v q8_0`, `--batch-size 2048`, `--ubatch-size 1024`, `--threads 8`, `--cache-ram 8192`, `--n-gpu-layers 99`, `--device ROCm0`, `--load-mode none`, `--flash-attn on`, `--jinja`, plus DFlash2 speculative decoding (`--spec-type draft-dflash2`, `--spec-draft-model`, `--spec-draft-n-max 7`, `--spec-draft-n-min 0`, `--spec-draft-sampling probabilistic`, `--spec-draft-p-min 0.0`, `--spec-draft-ngl 99`, `--spec-draft-device ROCm0`).
   - Uses `ConditionPathExists` so Tycho boots cleanly even before weights are
@@ -29,7 +29,7 @@ OpenAI-compatible endpoint over the tailnet as `svc:llm`
 ## Deploy on Tycho
 
 1. Rebuild and activate Tycho using the [remote rebuild procedure](../README.md#build-and-update-the-servers).
-   The first build compiles `llama.cpp` v1.1.0 with Vulkan support on Tycho.
+   The first build compiles upstream `pkgs.llama-cpp` (`1.2.0+`) with ROCm/HIP (`gfx1151`) support on Tycho.
 2. Reboot Tycho once so the `amdgpu.gttsize` and `ttm.pages_limit` kernel
    parameters take effect, then verify the expanded pool:
 

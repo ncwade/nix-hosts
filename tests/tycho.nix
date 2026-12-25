@@ -72,7 +72,7 @@ assert builtins.all (param: builtins.elem param bootstrap.boot.kernelParams) [
 assert bootstrap.personal.llm.enable;
 assert bootstrap.services.llama-cpp.enable;
 assert !bootstrap.services.llama-cpp.openFirewall;
-assert bootstrap.services.llama-cpp.package.version == "b12818";
+assert host.pkgs.lib.versionAtLeast bootstrap.services.llama-cpp.package.version "1.2.0";
 assert bootstrap.services.llama-cpp.settings.host == "127.0.0.1";
 assert bootstrap.services.llama-cpp.settings.port == 8080;
 assert bootstrap.services.llama-cpp.settings.models-preset == "/etc/llama-cpp/models-preset.ini";

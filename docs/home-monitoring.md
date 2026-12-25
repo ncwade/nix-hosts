@@ -228,7 +228,7 @@ nonpersistent repair notice may require refreshing the UI after restart.
 ## Tailscale identity login
 
 Grafana uses native Generic OAuth. Home Assistant uses the community
-`christiaangoossens/hass-oidc-auth` component **1.2.1**, fetched with a fixed SHA-256
+`christiaangoossens/hass-oidc-auth` component **1.4.0**, fetched with a fixed SHA-256
 through Nix. This is an additional authentication dependency, not built-in HA OIDC.
 Both use the existing issuer `https://idp.tailf3d82.ts.net`, PKCE, verified HTTPS,
 and separate confidential clients with exact return addresses:
@@ -365,6 +365,6 @@ Home Assistant copies against TCC during a restore test.
 - [Grafana provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/)
 
 - [Home Assistant authentication providers](https://www.home-assistant.io/docs/authentication/providers/)
-- [HA OIDC component 1.2.1 configuration](https://github.com/christiaangoossens/hass-oidc-auth/blob/v1.2.1/docs/configuration.md)
+- [HA OIDC component 1.4.0 configuration](https://github.com/christiaangoossens/hass-oidc-auth/blob/v1.4.0/docs/configuration.md)
 - [Grafana Generic OAuth](https://grafana.com/docs/grafana/latest/setup-grafana/configure-access/configure-authentication/generic-oauth/)
 - [tsidp](https://github.com/tailscale/tsidp)

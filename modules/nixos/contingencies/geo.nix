@@ -15,8 +15,8 @@ let
   };
 
   planetilerJar = pkgs.fetchurl {
-    url = "https://github.com/onthegomap/planetiler/releases/download/v0.10.2/planetiler.jar";
-    sha256 = "f310bd0413e2e4512b27f4046d418664e8e1d3bf31603c2a70e23de06c167e4d";
+    url = "https://github.com/onthegomap/planetiler/releases/download/v0.11.2/planetiler.jar";
+    sha256 = "ef972d7ce4688c182fe05399dbebc877cb23ea38467f91454f61c9d95fb32248";
   };
 
   geoBuild = pkgs.writeShellApplication {

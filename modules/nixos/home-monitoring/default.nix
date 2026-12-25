@@ -9,8 +9,8 @@ let
   };
   compose = "${pkgs.docker}/bin/docker compose -f ${source}/compose.yaml";
   oidc = pkgs.fetchurl {
-    url = "https://github.com/christiaangoossens/hass-oidc-auth/releases/download/v1.2.1/hass-oidc-auth.zip";
-    sha256 = "e5badaaacaa63cfd6fe733924a05e76d75058836190398598fb24de57cd47ccd";
+    url = "https://github.com/christiaangoossens/hass-oidc-auth/releases/download/v1.4.0/hass-oidc-auth.zip";
+    sha256 = "b0d27b8128ccc9bdca9f0962fd5fa44c5c790c34fa6c01851b73a8ac4b43a0fb";
   };
 in {
   imports = [ ./tailnet.nix ];

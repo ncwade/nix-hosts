@@ -6,7 +6,7 @@ with tempfile.TemporaryDirectory() as directory:
  script=root/'configure.py';script.write_text(source.replace("Path('/var/lib/home-monitoring')",repr(root).replace('PosixPath','Path')))
  archive=root/'component.zip'
  with zipfile.ZipFile(archive,'w') as z:
-  z.writestr('manifest.json',json.dumps({'version':'1.2.1'}))
+  z.writestr('manifest.json',json.dumps({'version':'1.4.0'}))
  sys.argv=[str(script),str(archive)]
  def run():
   (ha/'configuration.yaml').write_text('default_config:\n')

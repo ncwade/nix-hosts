@@ -7,23 +7,23 @@
 }:
 
 let
-  version = "3.20.0";
+  version = "3.20.1";
 
   src = fetchFromGitHub {
     owner = "omarshahine";
     repo = "apple-pim";
     tag = "v${version}";
-    hash = "sha256-+DNL8C61ro5uOTZrU/oQnOWumQ1YXbOePtB7ND0lhzg=";
+    hash = "sha256-AjSeJNraBoEqe+ivj01Kk2UN9a3Wsh3/RGzft+tMshg=";
   };
 
   signedClis = fetchurl {
     url = "https://github.com/omarshahine/apple-pim/releases/download/v${version}/apple-pim-clis-${version}-universal.zip";
-    hash = "sha256-sWBUopDaBqNc8VH1dnTnrJM0IW+k9LllU1kuCP+bg/k=";
+    hash = "sha256-c21bFvR8wDXXKVbHcrrO0S7ITQBuJCzDPaW1Rye+SNw=";
   };
 
   signedHelper = fetchurl {
     url = "https://github.com/omarshahine/apple-pim/releases/download/v${version}/apple-pim-helper-${version}.zip";
-    hash = "sha256-BqCYXF5Y41dI8CBpg2iA6eeUJiKTfYgXeWiwry2dKYg=";
+    hash = "sha256-d/RUxaGdn27chcY8O8KPmVbSqY2sKK069At0R7Mw95M=";
   };
 in
 stdenvNoCC.mkDerivation {

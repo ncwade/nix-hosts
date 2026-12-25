@@ -18,37 +18,9 @@ let
         vulkanSupport = true;
       };
 
-  llamaCppPackage = basePackage.overrideAttrs (finalAttrs: prevAttrs: {
-    version = "b12818";
-    src = pkgs.fetchFromGitHub {
-      owner = "ggml-org";
-      repo = "llama.cpp";
-      tag = finalAttrs.version;
-      hash = "sha256-bgUVm5Z4KU/bM8cX0Oit/HN4qFCEKCCDWfVXz2y5uPw=";
-    };
-    nativeBuildInputs = lib.remove pkgs.nodejs_latest (
-      lib.remove pkgs.npmHooks.npmConfigHook prevAttrs.nativeBuildInputs
-    );
-    npmDeps = null;
-    npmDepsHash = null;
-    npmRoot = null;
-    preConfigure = "";
-    cmakeFlags =
-      (lib.filter (
-        f:
-        !(
-          lib.hasPrefix "-DLLAMA_BUILD_NUMBER=" f
-          || lib.hasPrefix "-DLLAMA_BUILD_COMMIT=" f
-        )
-      ) prevAttrs.cmakeFlags)
-      ++ [
-        (lib.cmakeBool "LLAMA_BUILD_UI" false)
-        (lib.cmakeBool "LLAMA_USE_PREBUILT_UI" false)
-        (lib.cmakeFeature "LLAMA_BUILD_NUMBER" "12818")
-        (lib.cmakeFeature "LLAMA_BUILD_COMMIT" "a386950")
-      ];
+  llamaCppPackage = basePackage.overrideAttrs {
     doCheck = false;
-  });
+  };
 
   deviceName = if cfg.backend == "rocm" then "ROCm0" else "Vulkan0";
   modelPath = "${cfg.modelsDir}/${cfg.modelFile}";
