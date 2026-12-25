@@ -107,11 +107,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798203037,
-        "narHash": "sha256-5fTbmhpL6qYD1p5QR3Y995sGjH+rZXsZ8PI0I1bgV3o=",
+        "lastModified": 1798213487,
+        "narHash": "sha256-R/WLwDwj1r0fvsNe3ipYOvl+LkB57TBvhqvA82lb7NQ=",
         "ref": "main",
-        "rev": "1f5c2da8e76906173d230f3c59e577bb3e0788f9",
-        "revCount": 56,
+        "rev": "ab1f0ee0498a5939d64194a7d128715ebd603af3",
+        "revCount": 57,
         "type": "git",
         "url": "ssh://git@github.com/ncwade/nix-dotfiles.git"
       },
